@@ -81,3 +81,263 @@ body {
 .btn-refresh-right:active {
   transform: scale(0.9);
 }
+
+/* =========================================================
+   Liste des rendez-vous (RdvList)
+   ========================================================= */
+
+/* Synthèse au-dessus du tableau */
+.rdv-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.rdv-summary > div {
+  background: #f8fafc;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 0.6rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+}
+.rdv-summary-value {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+.rdv-summary-label {
+  font-size: 0.75rem;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+@media (max-width: 768px) {
+  .rdv-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Tableau */
+.rdv-table-wrap {
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  overflow: auto;
+}
+.rdv-table {
+  font-size: 0.92rem;
+}
+.rdv-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid #e5e7eb;
+  white-space: nowrap;
+  padding: 0.7rem 0.6rem;
+}
+.rdv-table td {
+  padding: 0.75rem 0.6rem;
+  border-color: #f1f5f9;
+  vertical-align: top;
+}
+.rdv-sortable {
+  cursor: pointer;
+  user-select: none;
+}
+.rdv-sortable:hover {
+  color: #0f172a !important;
+}
+.rdv-sort-idle {
+  opacity: 0.3;
+}
+
+/* En-tête de jour */
+.rdv-day-row td {
+  background: #eef2ff !important;
+  padding: 0.45rem 0.9rem;
+}
+.rdv-day-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+.rdv-day-header-mobile {
+  background: #eef2ff;
+  border-radius: 8px;
+  padding: 0.5rem 0.8rem;
+  margin: 1rem 0 0.6rem;
+}
+.rdv-day-title {
+  font-weight: 600;
+  color: #1e3a8a;
+}
+.rdv-day-stats {
+  font-size: 0.82rem;
+  color: #475569;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.rdv-today {
+  margin-left: 0.5rem;
+  background: #2563eb;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 600;
+  border-radius: 999px;
+  padding: 0.1rem 0.5rem;
+  vertical-align: middle;
+}
+
+/* Cellules */
+.rdv-vehicle {
+  font-weight: 600;
+  color: #0f172a;
+  margin-bottom: 0.25rem;
+}
+.rdv-client {
+  font-weight: 500;
+  color: #0f172a;
+}
+.rdv-phone {
+  font-size: 0.85rem;
+  color: #475569;
+  text-decoration: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.rdv-phone:hover {
+  color: #2563eb;
+}
+.rdv-amount {
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.rdv-col-client {
+  max-width: 150px;
+  overflow-wrap: anywhere;
+}
+.rdv-status-detail {
+  font-size: 0.75rem;
+  color: #64748b;
+  margin-top: 0.2rem;
+}
+.rdv-col-intervention {
+  min-width: 200px;
+  max-width: 420px;
+}
+
+/* Plaque d'immatriculation façon plaque française */
+.rdv-plate {
+  display: inline-flex;
+  align-items: center;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #0f172a;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-left: 6px solid #1d4ed8;
+  border-radius: 4px;
+  padding: 0.05rem 0.4rem;
+  white-space: nowrap;
+}
+
+/* Intervention : 2 lignes, clic pour tout voir */
+.rdv-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  margin-bottom: 0.25rem;
+}
+.rdv-intervention {
+  white-space: pre-wrap;
+  color: #334155;
+  cursor: pointer;
+}
+.rdv-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Pastilles */
+.rdv-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: 999px;
+  padding: 0.1rem 0.55rem;
+  font-weight: 600;
+  font-size: 0.72rem;
+}
+.rdv-pill-diag {
+  background: #e0f2fe;
+  color: #075985;
+}
+.rdv-pill-meca {
+  background: #fef3c7;
+  color: #92400e;
+}
+.rdv-status {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.rdv-status-paid {
+  background: #dcfce7;
+  color: #166534;
+}
+.rdv-status-pending {
+  background: #fef9c3;
+  color: #854d0e;
+}
+
+/* Ligne payée : discrète, sans fond vert plein */
+.rdv-table tr.rdv-paid td {
+  color: #64748b;
+}
+.rdv-table tr.rdv-paid td:first-child {
+  box-shadow: inset 3px 0 0 #22c55e;
+}
+
+/* Actions */
+.rdv-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+.rdv-actions-block {
+  display: flex;
+  margin-top: 0.75rem;
+}
+.rdv-icon-btn {
+  border: 1px solid #e5e7eb;
+  color: #475569;
+}
+
+/* Cartes mobile */
+.rdv-card {
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  margin-bottom: 0.75rem;
+}
+.rdv-card.rdv-paid {
+  border-left: 4px solid #22c55e;
+}

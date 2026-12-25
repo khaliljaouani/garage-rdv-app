@@ -5,6 +5,7 @@ import { DATE_MIN, dateMax } from "../dates";
 import { PHONE_PATTERN, formatImmatriculation } from "../format";
 import { useNotify } from "../notify";
 import { useSingleFlight } from "../useSingleFlight";
+import TextareaAuto from "./TextareaAuto";
 
 const EMPTY_FORM = {
   vehicule: "",
@@ -130,9 +131,8 @@ const FormulaireAjout = ({ onAdded }) => {
               <Col md={12}>
                 <Form.Group>
                   <Form.Label>Intervention</Form.Label>
-                  <Form.Control
-                    as="textarea"
-                    rows={3}
+                  <TextareaAuto
+                    minRows={3}
                     name="intervention"
                     placeholder="Détail de l'intervention"
                     value={formData.intervention}

@@ -3,33 +3,20 @@ import {
   Alert,
   Container,
   Button,
-  Table,
   Modal,
   Form,
   Card,
-  Badge,
   Row,
   Col,
   Spinner,
 } from "react-bootstrap";
-import {
-  FaSortUp,
-  FaSortDown,
-  FaTools,
-  FaStethoscope,
-  FaMoneyBillWave,
-  FaCreditCard,
-  FaPencilAlt,
-  FaTrash,
-  FaCar,
-  FaCalendarAlt,
-} from "react-icons/fa";
 import FormulaireAjout from "./components/FormulaireAjout";
 import ModalEditionRDV from "./components/ModalEditionRDV";
-import AutoGrowTextarea from "./components/AutoGrowTextarea";
+import RdvList, { RdvSummary } from "./components/RdvList";
 import { useNotify } from "./notify";
 import { api, REFRESH_EVENT } from "./api";
 import { todayLocal } from "./dates";
+import { PAIEMENT_LABEL, formatDayLong, formatEuro } from "./format";
 import { useSingleFlight } from "./useSingleFlight";
 
 // Nombre de lignes affichées à la fois (bouton « Afficher plus » pour la suite)
@@ -57,11 +44,6 @@ const App = () => {
   // helpers compat champs DB
   const getTypeIntervention = (rdv) =>
     rdv.typeIntervention ?? rdv.typeintervention ?? "";
-
-  const getPrisPar = (rdv) => rdv.prisePar ?? rdv.prisepar ?? "";
-
-  const getMoyenPaiement = (rdv) =>
-    rdv.moyenPaiement ?? rdv.moyenpaiement ?? "";
 
   // détecter mobile / desktop
   useEffect(() => {
@@ -170,30 +152,6 @@ const App = () => {
   const visibleRDV = sortedRDV.slice(0, visibleCount);
   const isSearching = search !== deferredSearch;
 
-  const renderSortIcon = (key) => {
-    if (sortConfig.key !== key) return null;
-    return sortConfig.direction === "asc" ? <FaSortUp /> : <FaSortDown />;
-  };
-
-  const renderBadge = (type) => {
-    switch (type) {
-      case "diagnostic":
-        return (
-          <Badge bg="info">
-            <FaStethoscope className="me-1" /> Diagnostic
-          </Badge>
-        );
-      case "mecanique":
-        return (
-          <Badge bg="warning" text="dark">
-            <FaTools className="me-1" /> Mécanique
-          </Badge>
-        );
-      default:
-        return type;
-    }
-  };
-
   const handleSort = (key) => {
     setSortConfig((prev) => ({
       key,
@@ -241,7 +199,7 @@ const App = () => {
           method: "PATCH",
           body: { moyenPaiement: selectedPaiement },
         });
-        notify(`Paiement ${selectedPaiement} enregistré pour ${selectedRdv.client}.`);
+        notify(`Paiement ${(PAIEMENT_LABEL[selectedPaiement] || selectedPaiement).toLowerCase()} de ${formatEuro(selectedRdv.tarif)} enregistré pour ${selectedRdv.client}.`);
         setConfirmModal(false);
         setSelectedRdv(null);
         fetchRDV();
@@ -270,229 +228,6 @@ const App = () => {
       }
     });
   };
-
-  /* ============= Rendu mobile (cartes) ============= */
-  const renderMobileList = () => (
-    <div>
-      {visibleRDV.map((rdv) => (
-        <Card key={rdv.id} className="app-mobile-card">
-          <Card.Body>
-            <div className="d-flex justify-content-between align-items-center mb-2">
-              <div>
-                <div className="app-card-title d-flex align-items-center gap-2">
-                  <FaCar />
-                  <span>{rdv.vehicule || "Véhicule"}</span>
-                </div>
-                <small className="text-muted">
-                  {rdv.immatriculation} • {rdv.client}
-                </small>
-              </div>
-              <div className="text-end">
-                <div className="app-mobile-chip mb-1">
-                  <FaCalendarAlt className="me-1" />
-                  {rdv.date}
-                </div>
-                <div>{renderBadge(getTypeIntervention(rdv))}</div>
-              </div>
-            </div>
-
-            <div className="mb-2">
-              <small className="text-muted">Intervention</small>
-              <AutoGrowTextarea value={rdv.intervention} />
-            </div>
-
-            <Row className="mb-2">
-              <Col xs={6}>
-                <small className="text-muted d-block">Téléphone</small>
-                <span>{rdv.telephone || "-"}</span>
-              </Col>
-              <Col xs={6} className="text-end">
-                <small className="text-muted d-block">Tarif</small>
-                <span>{rdv.tarif != null ? `${rdv.tarif} €` : "-"}</span>
-              </Col>
-            </Row>
-
-            <Row className="mb-2">
-              <Col xs={6}>
-                <small className="text-muted d-block">Pris par</small>
-                <span>{getPrisPar(rdv) || "-"}</span>
-              </Col>
-              <Col xs={6} className="text-end">
-                <small className="text-muted d-block">État</small>
-                {rdv.etat === "termine" ? (
-                  <Badge bg="success">
-                    Payé ({getMoyenPaiement(rdv) || "?"})
-                  </Badge>
-                ) : (
-                  <Badge bg="warning" text="dark">
-                    En attente
-                  </Badge>
-                )}
-              </Col>
-            </Row>
-
-            {rdv.etat !== "termine" ? (
-              <div className="d-grid gap-2 mt-2">
-                <div className="d-flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    className="flex-fill"
-                    onClick={() => openPaiementModal(rdv, "espèces")}
-                  >
-                    <FaMoneyBillWave className="me-1" /> Espèces
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="info"
-                    className="flex-fill"
-                    onClick={() => openPaiementModal(rdv, "carte bleue")}
-                  >
-                    <FaCreditCard className="me-1" /> Carte
-                  </Button>
-                </div>
-                <div className="d-flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="warning"
-                    className="flex-fill"
-                    onClick={() => setEditModalRdv(rdv)}
-                  >
-                    <FaPencilAlt />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    className="flex-fill"
-                    onClick={() => openDeleteModal(rdv)}
-                  >
-                    <FaTrash />
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div className="text-center text-muted mt-2">—</div>
-            )}
-          </Card.Body>
-        </Card>
-      ))}
-    </div>
-  );
-
-  /* ============= Rendu desktop (tableau) ============= */
-  const renderDesktopTable = () => (
-    <Table bordered hover responsive className="text-center">
-      <thead>
-        <tr>
-          <th onClick={() => handleSort("vehicule")} style={{ cursor: "pointer" }}>
-            Véhicule {renderSortIcon("vehicule")}
-          </th>
-          <th
-            onClick={() => handleSort("immatriculation")}
-            style={{ cursor: "pointer" }}
-          >
-            Immatriculation {renderSortIcon("immatriculation")}
-          </th>
-          <th onClick={() => handleSort("client")} style={{ cursor: "pointer" }}>
-            Client {renderSortIcon("client")}
-          </th>
-          <th>Téléphone</th>
-          <th style={{ width: 320 }}>Intervention</th>
-          <th onClick={() => handleSort("tarif")} style={{ cursor: "pointer" }}>
-            Tarif (€) {renderSortIcon("tarif")}
-          </th>
-          <th onClick={() => handleSort("date")} style={{ cursor: "pointer" }}>
-            Date {renderSortIcon("date")}
-          </th>
-          <th>Type</th>
-          <th>Pris par</th>
-          <th onClick={() => handleSort("etat")} style={{ cursor: "pointer" }}>
-            État {renderSortIcon("etat")}
-          </th>
-          <th>Action</th>
-        </tr>
-      </thead>
-      <tbody>
-        {visibleRDV.map((rdv) => (
-          <tr
-            key={rdv.id}
-            className={rdv.etat === "termine" ? "table-success" : ""}
-          >
-            <td className="align-top">{rdv.vehicule}</td>
-            <td className="align-top">{rdv.immatriculation}</td>
-            <td className="align-top">{rdv.client}</td>
-            <td className="align-top">{rdv.telephone || "-"}</td>
-            <td className="align-top" style={{ minWidth: 320, maxWidth: 320 }}>
-              <AutoGrowTextarea value={rdv.intervention} />
-            </td>
-            <td className="align-top">
-              {rdv.tarif != null ? `${rdv.tarif} €` : "-"}
-            </td>
-            <td className="align-top">{rdv.date}</td>
-            <td className="align-top">
-              {renderBadge(getTypeIntervention(rdv))}
-            </td>
-            <td className="align-top">{getPrisPar(rdv) || "-"}</td>
-            <td className="align-top">
-              {rdv.etat === "termine" ? (
-                <Badge bg="success">
-                  Payé ({getMoyenPaiement(rdv) || "?"})
-                </Badge>
-              ) : (
-                <Badge bg="warning" text="dark">
-                  En attente
-                </Badge>
-              )}
-            </td>
-            <td className="align-top">
-              {rdv.etat !== "termine" ? (
-                <div className="d-grid gap-1">
-                  <div className="d-flex justify-content-center gap-1">
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      className="w-100"
-                      onClick={() => openPaiementModal(rdv, "espèces")}
-                    >
-                      <FaMoneyBillWave className="me-1" /> Espèces
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="info"
-                      className="w-100"
-                      onClick={() => openPaiementModal(rdv, "carte bleue")}
-                    >
-                      <FaCreditCard className="me-1" /> Carte
-                    </Button>
-                  </div>
-                  <div className="d-flex justify-content-center gap-1">
-                    <Button
-                      size="sm"
-                      variant="warning"
-                      className="w-100"
-                      onClick={() => setEditModalRdv(rdv)}
-                    >
-                      <FaPencilAlt />
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      className="w-100"
-                      onClick={() => openDeleteModal(rdv)}
-                    >
-                      <FaTrash />
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <span className="text-muted">—</span>
-              )}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </Table>
-  );
 
   return (
     <Container fluid className="p-3 p-md-4">
@@ -536,8 +271,10 @@ const App = () => {
           <Modal.Title>Confirmation de paiement</Modal.Title>
         </Modal.Header>
         <Modal.Body>
-          Confirmer le paiement <strong>{selectedPaiement}</strong> pour{" "}
-          <strong>{selectedRdv?.client}</strong> ?
+          Encaisser <strong>{formatEuro(selectedRdv?.tarif)}</strong> en{" "}
+          <strong>{(PAIEMENT_LABEL[selectedPaiement] || selectedPaiement).toLowerCase()}</strong> pour{" "}
+          <strong>{selectedRdv?.client}</strong>
+          {selectedRdv?.vehicule && <> ({selectedRdv.vehicule} {selectedRdv.immatriculation})</>} ?
         </Modal.Body>
         <Modal.Footer>
           <Button
@@ -562,7 +299,8 @@ const App = () => {
         <Modal.Body>
           Voulez-vous vraiment supprimer le rendez-vous de{" "}
           <strong>{selectedRdv?.client}</strong> prévu le{" "}
-          <strong>{selectedRdv?.date}</strong> ?
+          <strong>{formatDayLong(selectedRdv?.date)}</strong> ?<br />
+          <span className="text-muted small">Il pourra être restauré depuis la corbeille.</span>
         </Modal.Body>
         <Modal.Footer>
           <Button
@@ -688,8 +426,21 @@ const App = () => {
           )}
 
           {/* Desktop vs Mobile */}
+          {!loading && !loadError && sortedRDV.length > 0 && <RdvSummary rdvs={sortedRDV} />}
+
           <div style={{ opacity: isSearching ? 0.6 : 1 }}>
-            {isMobile ? renderMobileList() : renderDesktopTable()}
+            <RdvList
+              rdvs={visibleRDV}
+              allRdvs={sortedRDV}
+              grouped={!sortConfig.key || sortConfig.key === "date"}
+              todayDate={todayDate}
+              isMobile={isMobile}
+              sortConfig={sortConfig}
+              onSort={handleSort}
+              onPay={openPaiementModal}
+              onEdit={setEditModalRdv}
+              onDelete={openDeleteModal}
+            />
           </div>
 
           {sortedRDV.length > visibleCount && (
