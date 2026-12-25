@@ -13,6 +13,7 @@ import {
   FaTrash,
   FaPhoneAlt,
   FaUndo,
+  FaFileInvoice,
 } from "react-icons/fa";
 import {
   PAIEMENT_LABEL,
@@ -120,35 +121,50 @@ function Actions({ rdv, onPay, onEdit, onDelete, onRestore, block }) {
       </div>
     );
   }
-  if (isPaid(rdv)) return null;
+  // Devis / facture : aussi pour un RDV déjà payé (facture après encaissement)
+  const devisFacture = (
+    <Link
+      to={`/documents/${rdv.id}`}
+      className="btn btn-sm btn-outline-primary rdv-doc-btn"
+      title="Rédiger un devis ou une facture"
+    >
+      <FaFileInvoice className="me-1" /> Devis / Facture
+    </Link>
+  );
+  if (isPaid(rdv)) {
+    return <div className={`rdv-actions-stack ${block ? "rdv-actions-block" : ""}`}>{devisFacture}</div>;
+  }
   return (
-    <div className={`rdv-actions ${block ? "rdv-actions-block" : ""}`}>
-      <Dropdown as={ButtonGroup} size="sm">
-        <Button variant="success" onClick={() => onPay(rdv, "espèces")} title="Encaisser en espèces">
-          <FaMoneyBillWave /> <span className={block ? "" : "d-none d-xl-inline"}>Encaisser</span>
+    <div className={`rdv-actions-stack ${block ? "rdv-actions-block" : ""}`}>
+      <div className="rdv-actions">
+        <Dropdown as={ButtonGroup} size="sm">
+          <Button variant="success" onClick={() => onPay(rdv, "espèces")} title="Encaisser en espèces">
+            <FaMoneyBillWave /> <span className={block ? "" : "d-none d-xl-inline"}>Encaisser</span>
+          </Button>
+          <Dropdown.Toggle split variant="success" title="Choisir le moyen de paiement" />
+          <Dropdown.Menu>
+            <Dropdown.Item onClick={() => onPay(rdv, "espèces")}>
+              <FaMoneyBillWave className="me-2" /> Espèces
+            </Dropdown.Item>
+            <Dropdown.Item onClick={() => onPay(rdv, "carte bleue")}>
+              <FaCreditCard className="me-2" /> Carte bancaire
+            </Dropdown.Item>
+          </Dropdown.Menu>
+        </Dropdown>
+        <Button size="sm" variant="light" className="rdv-icon-btn" onClick={() => onEdit(rdv)} title="Modifier">
+          <FaPencilAlt />
         </Button>
-        <Dropdown.Toggle split variant="success" title="Choisir le moyen de paiement" />
-        <Dropdown.Menu>
-          <Dropdown.Item onClick={() => onPay(rdv, "espèces")}>
-            <FaMoneyBillWave className="me-2" /> Espèces
-          </Dropdown.Item>
-          <Dropdown.Item onClick={() => onPay(rdv, "carte bleue")}>
-            <FaCreditCard className="me-2" /> Carte bancaire
-          </Dropdown.Item>
-        </Dropdown.Menu>
-      </Dropdown>
-      <Button size="sm" variant="light" className="rdv-icon-btn" onClick={() => onEdit(rdv)} title="Modifier">
-        <FaPencilAlt />
-      </Button>
-      <Button
-        size="sm"
-        variant="light"
-        className="rdv-icon-btn text-danger"
-        onClick={() => onDelete(rdv)}
-        title="Mettre à la corbeille"
-      >
-        <FaTrash />
-      </Button>
+        <Button
+          size="sm"
+          variant="light"
+          className="rdv-icon-btn text-danger"
+          onClick={() => onDelete(rdv)}
+          title="Mettre à la corbeille"
+        >
+          <FaTrash />
+        </Button>
+      </div>
+      {devisFacture}
     </div>
   );
 }
