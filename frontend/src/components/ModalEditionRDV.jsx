@@ -5,6 +5,7 @@ import { DATE_MIN, dateMax } from "../dates";
 import { formatImmatriculation } from "../format";
 import { useNotify } from "../notify";
 import { useSingleFlight } from "../useSingleFlight";
+import TextareaAuto from "./TextareaAuto";
 
 const ModalEditionRDV = ({ rdv, onClose, onUpdated }) => {
   const [formData, setFormData] = useState(null);
@@ -121,9 +122,7 @@ const ModalEditionRDV = ({ rdv, onClose, onUpdated }) => {
 
           <Form.Group className="mb-3">
             <Form.Label>Intervention</Form.Label>
-            <Form.Control
-              as="textarea"
-              rows={2}
+            <TextareaAuto
               name="intervention"
               value={formData.intervention}
               onChange={handleChange}
