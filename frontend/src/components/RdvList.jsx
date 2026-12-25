@@ -13,7 +13,10 @@ import {
   FaTrash,
   FaPhoneAlt,
   FaUndo,
+  FaEye,
+  FaEyeSlash,
 } from "react-icons/fa";
+import { montantsVisibles, setMontantsVisibles } from "../montants";
 import {
   PAIEMENT_LABEL,
   formatDayLong,
@@ -175,8 +178,14 @@ function Intervention({ rdv, expanded, onToggle }) {
   );
 }
 
+// Montants floutés par défaut ; le bouton œil les affiche pour la session.
 export function RdvSummary({ rdvs }) {
   const s = stats(rdvs);
+  const [visible, setVisible] = useState(montantsVisibles);
+  const toggle = () => {
+    setMontantsVisibles(!visible);
+    setVisible(!visible);
+  };
   return (
     <div className="rdv-summary">
       <div>
@@ -184,16 +193,25 @@ export function RdvSummary({ rdvs }) {
         <span className="rdv-summary-label">rendez-vous</span>
       </div>
       <div>
-        <span className="rdv-summary-value">{formatEuro(s.total)}</span>
+        <span className="rdv-summary-value montant-prive">{formatEuro(s.total)}</span>
         <span className="rdv-summary-label">total</span>
       </div>
       <div>
-        <span className="rdv-summary-value text-success">{formatEuro(s.encaisse)}</span>
+        <span className="rdv-summary-value text-success montant-prive">{formatEuro(s.encaisse)}</span>
         <span className="rdv-summary-label">encaissé</span>
       </div>
-      <div>
-        <span className="rdv-summary-value text-warning-emphasis">{formatEuro(s.attente)}</span>
+      <div className="position-relative">
+        <span className="rdv-summary-value text-warning-emphasis montant-prive">{formatEuro(s.attente)}</span>
         <span className="rdv-summary-label">en attente</span>
+        <button
+          type="button"
+          className="rdv-eye"
+          onClick={toggle}
+          title={visible ? "Masquer les montants" : "Afficher les montants"}
+          aria-label={visible ? "Masquer les montants" : "Afficher les montants"}
+        >
+          {visible ? <FaEyeSlash /> : <FaEye />}
+        </button>
       </div>
     </div>
   );
@@ -249,7 +267,7 @@ export default function RdvList({
           {date === todayDate && <span className="rdv-today">Aujourd&apos;hui</span>}
         </span>
         <span className="rdv-day-stats">
-          {s.count} RDV · {formatEuro(s.total)}
+          {s.count} RDV · <span className="montant-prive">{formatEuro(s.total)}</span>
         </span>
       </>
     );
