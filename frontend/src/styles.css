@@ -338,8 +338,9 @@ body {
   border-radius: 12px;
   margin-bottom: 0.75rem;
 }
+/* liseré dessiné à l'intérieur : la carte garde la même largeur utile */
 .rdv-card.rdv-paid {
-  border-left: 4px solid #22c55e;
+  box-shadow: inset 4px 0 0 #22c55e;
 }
 
 /* Sélection vide : le tableau reste affiché avec un message */
@@ -489,26 +490,41 @@ a.rdv-phone.rdv-link:hover {
   user-select: none;
 }
 
-/* Actions : « Devis / Facture » sous « Encaisser » */
+/* Actions : « Devis / Facture » sous « Encaisser », de la même largeur que la
+   rangée Encaisser → Supprimer. Le bloc a une largeur fixe pour que le bouton
+   soit identique sur toutes les lignes, payées ou non. */
 .rdv-actions-stack {
   display: inline-flex;
   flex-direction: column;
-  align-items: flex-end;
   gap: 0.35rem;
+  width: 8.25rem;
 }
-/* Même largeur sur toutes les lignes (payées ou non) */
+@media (min-width: 1200px) {
+  /* le libellé « Encaisser » est visible : bloc plus large */
+  .rdv-actions-stack {
+    width: 12rem;
+  }
+}
+.rdv-actions-stack .rdv-actions {
+  display: flex;
+  width: 100%;
+}
+.rdv-actions-stack .btn-group {
+  flex: 1;
+}
+.rdv-actions-stack .btn-group > .btn:first-child {
+  flex: 1;
+}
 .rdv-doc-btn {
   white-space: nowrap;
-  width: 8.25rem;
+  width: 100%;
   font-size: 0.8rem;
   padding-left: 0.35rem;
   padding-right: 0.35rem;
 }
-/* Cartes mobiles : toute la largeur, comme les autres boutons */
+/* Cartes mobiles : toute la largeur de la carte */
 .rdv-actions-stack.rdv-actions-block {
-  align-items: stretch;
-}
-.rdv-actions-block .rdv-doc-btn {
+  display: flex;
   width: 100%;
 }
 
