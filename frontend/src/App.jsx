@@ -26,9 +26,9 @@ import FormulaireAjout from "./components/FormulaireAjout";
 import ModalEditionRDV from "./components/ModalEditionRDV";
 
 /* ========= API URL (Vercel => Render, sinon localhost) ========= */
-const API_URL = window.location.origin.includes("vercel.app")
+const API_URL = import.meta.env.VITE_API_URL || (window.location.origin.includes("vercel.app")
   ? "https://garage-rdv-app-4.onrender.com"
-  : "http://localhost:5000";
+  : "http://localhost:5000");
 /* =============================================================== */
 
 /* ===== Textarea auto-height (autogrow) ===== */

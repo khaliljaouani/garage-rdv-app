@@ -2,9 +2,9 @@ import React, { useState } from "react";
 import { Card, Form, Button, Row, Col } from "react-bootstrap";
 
 /* même logique que dans App.jsx */
-const API_URL = window.location.origin.includes("vercel.app")
+const API_URL = import.meta.env.VITE_API_URL || (window.location.origin.includes("vercel.app")
   ? "https://garage-rdv-app-4.onrender.com"
-  : "http://localhost:5000";
+  : "http://localhost:5000");
 
 const FormulaireAjout = ({ onAdded }) => {
   const [formData, setFormData] = useState({
