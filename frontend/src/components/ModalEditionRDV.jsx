@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from "react";
-import { Modal, Button, Form, Row, Col } from "react-bootstrap";
-
-/* même logique URL */
-const API_URL = import.meta.env.VITE_API_URL || (window.location.origin.includes("vercel.app")
-  ? "https://garage-rdv-app-4.onrender.com"
-  : "http://localhost:5000");
+import { Modal, Button, Form, Row, Col, Spinner } from "react-bootstrap";
+import { api } from "../api";
+import { DATE_MIN, dateMax } from "../dates";
+import { formatImmatriculation } from "../format";
+import { useNotify } from "../notify";
+import { useSingleFlight } from "../useSingleFlight";
 
 const ModalEditionRDV = ({ rdv, onClose, onUpdated }) => {
   const [formData, setFormData] = useState(null);
+  const [submitting, runOnce] = useSingleFlight();
+  const notify = useNotify();
 
   useEffect(() => {
     if (rdv) {
@@ -17,7 +19,7 @@ const ModalEditionRDV = ({ rdv, onClose, onUpdated }) => {
         client: rdv.client || "",
         telephone: rdv.telephone || "",
         intervention: rdv.intervention || "",
-        tarif: rdv.tarif || "",
+        tarif: rdv.tarif ?? "",
         date: rdv.date || "",
         prisePar: rdv.prisePar || rdv.prisepar || "",
         typeIntervention: rdv.typeIntervention || rdv.typeintervention || "",
@@ -30,35 +32,29 @@ const ModalEditionRDV = ({ rdv, onClose, onUpdated }) => {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = async () => {
-    try {
-      const res = await fetch(`${API_URL}/api/rdv/${rdv.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
-      });
-
-      const data = await res.json();
-      if (data.success) {
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    runOnce(async () => {
+      try {
+        await api(`/api/rdv/${rdv.id}`, { method: "PUT", body: formData });
+        notify("Rendez-vous modifié.");
         onUpdated();
         onClose();
-      } else {
-        alert("Erreur lors de la mise à jour.");
+      } catch (err) {
+        notify("Modification impossible : " + err.message, "danger");
       }
-    } catch (err) {
-      alert("Erreur de la mise à jour.");
-    }
+    });
   };
 
   if (!formData) return null;
 
   return (
     <Modal show={!!rdv} onHide={onClose} size="xl" centered>
-      <Modal.Header closeButton>
-        <Modal.Title>Modifier un rendez-vous</Modal.Title>
-      </Modal.Header>
-      <Modal.Body>
-        <Form>
+      <Form onSubmit={handleSubmit}>
+        <Modal.Header closeButton>
+          <Modal.Title>Modifier un rendez-vous</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
           <Row className="mb-2">
             <Col md={6}>
               <Form.Group>
@@ -77,26 +73,12 @@ const ModalEditionRDV = ({ rdv, onClose, onUpdated }) => {
                   name="immatriculation"
                   placeholder="Ex: AZ-123-ET"
                   value={formData.immatriculation}
-                  onChange={(e) => {
-                    let value = e.target.value.toUpperCase();
-                    value = value.replace(/[^A-Z0-9]/g, "");
-
-                    if (value.length > 2 && value.length <= 5) {
-                      value = value.slice(0, 2) + "-" + value.slice(2);
-                    } else if (value.length > 5) {
-                      value =
-                        value.slice(0, 2) +
-                        "-" +
-                        value.slice(2, 5) +
-                        "-" +
-                        value.slice(5, 7);
-                    }
-
+                  onChange={(e) =>
                     setFormData((prev) => ({
                       ...prev,
-                      immatriculation: value,
-                    }));
-                  }}
+                      immatriculation: formatImmatriculation(e.target.value),
+                    }))
+                  }
                   required
                 />
               </Form.Group>
@@ -157,6 +139,9 @@ const ModalEditionRDV = ({ rdv, onClose, onUpdated }) => {
                   name="date"
                   value={formData.date}
                   onChange={handleChange}
+                  min={DATE_MIN}
+                  max={dateMax()}
+                  required
                 />
               </Form.Group>
             </Col>
@@ -168,6 +153,8 @@ const ModalEditionRDV = ({ rdv, onClose, onUpdated }) => {
                   name="tarif"
                   value={formData.tarif}
                   onChange={handleChange}
+                  min="0"
+                  step="0.01"
                 />
               </Form.Group>
             </Col>
@@ -185,16 +172,17 @@ const ModalEditionRDV = ({ rdv, onClose, onUpdated }) => {
               <option value="mecanique">Mécanique</option>
             </Form.Select>
           </Form.Group>
-        </Form>
-      </Modal.Body>
-      <Modal.Footer>
-        <Button variant="secondary" onClick={onClose}>
-          Annuler
-        </Button>
-        <Button variant="primary" onClick={handleSubmit}>
-          Modifier
-        </Button>
-      </Modal.Footer>
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={onClose} disabled={submitting}>
+            Annuler
+          </Button>
+          <Button variant="primary" type="submit" disabled={submitting}>
+            {submitting && <Spinner size="sm" className="me-2" />}
+            {submitting ? "Enregistrement…" : "Modifier"}
+          </Button>
+        </Modal.Footer>
+      </Form>
     </Modal>
   );
 };

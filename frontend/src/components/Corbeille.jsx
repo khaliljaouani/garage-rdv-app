@@ -1,6 +1,7 @@
 // Corbeille.jsx
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
+  Alert,
   Table,
   Button,
   Modal,
@@ -9,6 +10,7 @@ import {
   Badge,
   Row,
   Col,
+  Spinner,
 } from "react-bootstrap";
 import {
   FaTools,
@@ -16,39 +18,11 @@ import {
   FaCar,
   FaCalendarAlt,
 } from "react-icons/fa";
-
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
-
-/* ===== Textarea auto-height (autogrow) ===== */
-function AutoGrowTextarea({ value = "", className, style, ...props }) {
-  const ref = useRef(null);
-
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = "0px";
-    el.style.height = el.scrollHeight + "px";
-  }, [value]);
-
-  return (
-    <Form.Control
-      as="textarea"
-      ref={ref}
-      value={value}
-      readOnly
-      rows={1}
-      className={className}
-      style={{
-        overflow: "hidden",
-        resize: "none",
-        whiteSpace: "pre-wrap",
-        ...style,
-      }}
-      {...props}
-    />
-  );
-}
-/* ========================================== */
+import AutoGrowTextarea from "./AutoGrowTextarea";
+import { useNotify } from "../notify";
+import { api, REFRESH_EVENT } from "../api";
+import { DATE_MIN, dateMax, isValidRdvDate } from "../dates";
+import { useSingleFlight } from "../useSingleFlight";
 
 const Corbeille = () => {
   const [rdvs, setRdvs] = useState([]);
@@ -56,6 +30,10 @@ const Corbeille = () => {
   const [selectedRdv, setSelectedRdv] = useState(null);
   const [newDate, setNewDate] = useState("");
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const [restoring, runOnce] = useSingleFlight();
+  const notify = useNotify();
 
   // compat colonnes (SQLite / Postgres)
   const getTypeIntervention = (rdv) =>
@@ -72,15 +50,24 @@ const Corbeille = () => {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  const fetchDeletedRDV = async () => {
-    const res = await fetch(`${API_URL}/api/rdv`);
-    const data = await res.json();
-    setRdvs(data.filter((rdv) => rdv.deleted === 1)); // ✅ seulement supprimés
-  };
+  const fetchDeletedRDV = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await api("/api/rdv");
+      setRdvs(data.filter((rdv) => rdv.deleted === 1)); // ✅ seulement supprimés
+      setLoadError(null);
+    } catch (err) {
+      setLoadError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     fetchDeletedRDV();
-  }, []);
+    window.addEventListener(REFRESH_EVENT, fetchDeletedRDV);
+    return () => window.removeEventListener(REFRESH_EVENT, fetchDeletedRDV);
+  }, [fetchDeletedRDV]);
 
   const openRestoreModal = (rdv) => {
     setSelectedRdv(rdv);
@@ -88,27 +75,23 @@ const Corbeille = () => {
     setRestoreModal(true);
   };
 
-  const confirmRestore = async () => {
+  const confirmRestore = (e) => {
+    e.preventDefault();
     if (!selectedRdv) return;
-    try {
-      const res = await fetch(
-        `${API_URL}/api/rdv/${selectedRdv.id}/restaurer`,
-        {
+    runOnce(async () => {
+      try {
+        await api(`/api/rdv/${selectedRdv.id}/restaurer`, {
           method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ date: newDate }),
-        }
-      );
-
-      if (!res.ok) throw new Error("Erreur HTTP " + res.status);
-
-      await fetchDeletedRDV();
-      setRestoreModal(false);
-      setSelectedRdv(null);
-    } catch (err) {
-      console.error(err);
-      alert("Erreur lors de la restauration : " + err.message);
-    }
+          body: { date: newDate },
+        });
+        notify(`Rendez-vous de ${selectedRdv.client} restauré au ${newDate}.`);
+        setRestoreModal(false);
+        setSelectedRdv(null);
+        await fetchDeletedRDV();
+      } catch (err) {
+        notify("Restauration impossible : " + err.message, "danger");
+      }
+    });
   };
 
   const renderBadge = (type) => {
@@ -273,7 +256,19 @@ const Corbeille = () => {
     <Card className="p-3 app-card">
       <h3 className="mb-3">🗑️ Corbeille - Rendez-vous supprimés</h3>
 
-      {rdvs.length === 0 ? (
+      {loadError ? (
+        <Alert variant="danger" className="d-flex justify-content-between align-items-center">
+          <span>Impossible de charger la corbeille : {loadError}</span>
+          <Button variant="outline-danger" size="sm" onClick={fetchDeletedRDV} disabled={loading}>
+            Réessayer
+          </Button>
+        </Alert>
+      ) : loading && rdvs.length === 0 ? (
+        <div className="text-center text-muted my-3">
+          <Spinner size="sm" className="me-2" />
+          Chargement de la corbeille…
+        </div>
+      ) : rdvs.length === 0 ? (
         <p className="text-muted">Aucun rendez-vous dans la corbeille.</p>
       ) : isMobile ? (
         renderMobile()
@@ -283,29 +278,43 @@ const Corbeille = () => {
 
       {/* Modal restauration */}
       <Modal show={restoreModal} onHide={() => setRestoreModal(false)} centered>
-        <Modal.Header closeButton>
-          <Modal.Title>Restaurer le rendez-vous</Modal.Title>
-        </Modal.Header>
-        <Modal.Body>
-          <p>
-            Vous allez restaurer le rendez-vous de{" "}
-            <strong>{selectedRdv?.client}</strong>.<br />
-            Choisissez une nouvelle date :
-          </p>
-          <Form.Control
-            type="date"
-            value={newDate}
-            onChange={(e) => setNewDate(e.target.value)}
-          />
-        </Modal.Body>
-        <Modal.Footer>
-          <Button variant="secondary" onClick={() => setRestoreModal(false)}>
-            Annuler
-          </Button>
-          <Button variant="success" onClick={confirmRestore}>
-            Restaurer
-          </Button>
-        </Modal.Footer>
+        <Form onSubmit={confirmRestore}>
+          <Modal.Header closeButton>
+            <Modal.Title>Restaurer le rendez-vous</Modal.Title>
+          </Modal.Header>
+          <Modal.Body>
+            <p>
+              Vous allez restaurer le rendez-vous de{" "}
+              <strong>{selectedRdv?.client}</strong>.<br />
+              Choisissez une nouvelle date :
+            </p>
+            <Form.Control
+              type="date"
+              value={newDate}
+              onChange={(e) => setNewDate(e.target.value)}
+              min={DATE_MIN}
+              max={dateMax()}
+              isInvalid={!!newDate && !isValidRdvDate(newDate)}
+              required
+            />
+            <Form.Control.Feedback type="invalid">
+              Date invalide : choisissez une date entre {DATE_MIN} et {dateMax()}.
+            </Form.Control.Feedback>
+          </Modal.Body>
+          <Modal.Footer>
+            <Button
+              variant="secondary"
+              onClick={() => setRestoreModal(false)}
+              disabled={restoring}
+            >
+              Annuler
+            </Button>
+            <Button variant="success" type="submit" disabled={restoring}>
+              {restoring && <Spinner size="sm" className="me-2" />}
+              Restaurer
+            </Button>
+          </Modal.Footer>
+        </Form>
       </Modal>
     </Card>
   );

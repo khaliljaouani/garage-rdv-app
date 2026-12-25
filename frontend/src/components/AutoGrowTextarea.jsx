@@ -1,32 +1,21 @@
-// AutoGrowTextarea.jsx
-import React, { useRef, useLayoutEffect } from "react";
-import { Form } from "react-bootstrap";
+import React from "react";
 
-export default function AutoGrowTextarea({ value = "", className, style, ...props }) {
-  const ref = useRef(null);
-
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = "0px";                 // reset
-    el.style.height = el.scrollHeight + "px"; // ajuste à la hauteur du contenu
-  }, [value]);
-
+/* ===== Texte multi-ligne en lecture seule =====
+   Un simple <div> stylé comme un champ : la hauteur s'adapte toute seule,
+   sans mesurer chaque ligne (l'ancien textarea bloquait la page avec
+   des milliers de résultats). */
+export default function AutoGrowTextarea({ value = "", className = "", style }) {
   return (
-    <Form.Control
-      as="textarea"
-      ref={ref}
-      value={value}
-      readOnly
-      rows={1}                                // une seule ligne de base
-      className={className}
+    <div
+      className={`form-control ${className}`}
       style={{
-        overflow: "hidden",                   // pas de scrollbar verticale
-        resize: "none",                       // empêche le redimensionnement manuel
-        whiteSpace: "pre-wrap",               // garde les retours à la ligne
+        whiteSpace: "pre-wrap",
+        textAlign: "left",
+        minHeight: "calc(1.5em + 0.75rem + 2px)",
         ...style,
       }}
-      {...props}
-    />
+    >
+      {value}
+    </div>
   );
 }

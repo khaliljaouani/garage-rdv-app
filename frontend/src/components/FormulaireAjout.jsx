@@ -1,58 +1,45 @@
 import React, { useState } from "react";
-import { Card, Form, Button, Row, Col } from "react-bootstrap";
+import { Card, Form, Button, Row, Col, Spinner } from "react-bootstrap";
+import { api } from "../api";
+import { DATE_MIN, dateMax } from "../dates";
+import { PHONE_PATTERN, formatImmatriculation } from "../format";
+import { useNotify } from "../notify";
+import { useSingleFlight } from "../useSingleFlight";
 
-/* même logique que dans App.jsx */
-const API_URL = import.meta.env.VITE_API_URL || (window.location.origin.includes("vercel.app")
-  ? "https://garage-rdv-app-4.onrender.com"
-  : "http://localhost:5000");
+const EMPTY_FORM = {
+  vehicule: "",
+  immatriculation: "",
+  client: "",
+  telephone: "",
+  prisePar: "",
+  date: "",
+  tarif: "",
+  intervention: "",
+  typeIntervention: "",
+};
 
 const FormulaireAjout = ({ onAdded }) => {
-  const [formData, setFormData] = useState({
-    vehicule: "",
-    immatriculation: "",
-    client: "",
-    telephone: "",
-    prisePar: "",
-    date: "",
-    tarif: "",
-    intervention: "",
-    heureDebut: "",
-    heureFin: "",
-    typeIntervention: "",
-  });
+  const [formData, setFormData] = useState(EMPTY_FORM);
+  const [submitting, runOnce] = useSingleFlight();
+  const notify = useNotify();
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
-    try {
-      const res = await fetch(`${API_URL}/api/rdv`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
-      });
-      if (!res.ok) throw new Error("Erreur lors de l'envoi");
-
-      setFormData({
-        vehicule: "",
-        immatriculation: "",
-        client: "",
-        telephone: "",
-        prisePar: "",
-        date: "",
-        tarif: "",
-        intervention: "",
-        heureDebut: "",
-        heureFin: "",
-        typeIntervention: "",
-      });
-      onAdded();
-    } catch (err) {
-      alert("Erreur : " + err.message);
-    }
+    runOnce(async () => {
+      try {
+        await api("/api/rdv", { method: "POST", body: formData });
+        setFormData(EMPTY_FORM);
+        notify("Rendez-vous ajouté.");
+        onAdded();
+      } catch (err) {
+        notify("Ajout impossible : " + err.message, "danger");
+      }
+    });
   };
 
   return (
@@ -81,26 +68,12 @@ const FormulaireAjout = ({ onAdded }) => {
                     name="immatriculation"
                     placeholder="Ex: AZ-123-ET"
                     value={formData.immatriculation}
-                    onChange={(e) => {
-                      let value = e.target.value.toUpperCase();
-                      value = value.replace(/[^A-Z0-9]/g, "");
-
-                      if (value.length > 2 && value.length <= 5) {
-                        value = value.slice(0, 2) + "-" + value.slice(2);
-                      } else if (value.length > 5) {
-                        value =
-                          value.slice(0, 2) +
-                          "-" +
-                          value.slice(2, 5) +
-                          "-" +
-                          value.slice(5, 7);
-                      }
-
+                    onChange={(e) =>
                       setFormData((prev) => ({
                         ...prev,
-                        immatriculation: value,
-                      }));
-                    }}
+                        immatriculation: formatImmatriculation(e.target.value),
+                      }))
+                    }
                     required
                   />
                 </Form.Group>
@@ -131,6 +104,8 @@ const FormulaireAjout = ({ onAdded }) => {
                     placeholder="Ex: 06 12 34 56 78"
                     value={formData.telephone}
                     onChange={handleChange}
+                    pattern={PHONE_PATTERN}
+                    title="Numéro français : 06 12 34 56 78 ou +33 6 12 34 56 78"
                     required
                   />
                 </Form.Group>
@@ -178,6 +153,8 @@ const FormulaireAjout = ({ onAdded }) => {
                     name="date"
                     value={formData.date}
                     onChange={handleChange}
+                    min={DATE_MIN}
+                    max={dateMax()}
                     required
                   />
                 </Form.Group>
@@ -191,6 +168,8 @@ const FormulaireAjout = ({ onAdded }) => {
                     placeholder="Montant"
                     value={formData.tarif}
                     onChange={handleChange}
+                    min="0"
+                    step="0.01"
                     required
                   />
                 </Form.Group>
@@ -212,8 +191,9 @@ const FormulaireAjout = ({ onAdded }) => {
             </Form.Group>
 
             <div className="text-end">
-              <Button variant="primary" type="submit">
-                Ajouter le rendez-vous
+              <Button variant="primary" type="submit" disabled={submitting}>
+                {submitting && <Spinner size="sm" className="me-2" />}
+                {submitting ? "Ajout en cours…" : "Ajouter le rendez-vous"}
               </Button>
             </div>
           </Form>

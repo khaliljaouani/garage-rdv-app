@@ -1,5 +1,6 @@
-import React, { useEffect, useState, useMemo, useDeferredValue } from "react";
+import React, { useCallback, useEffect, useState, useMemo, useDeferredValue } from "react";
 import {
+  Alert,
   Container,
   Button,
   Table,
@@ -9,6 +10,7 @@ import {
   Badge,
   Row,
   Col,
+  Spinner,
 } from "react-bootstrap";
 import {
   FaSortUp,
@@ -24,33 +26,11 @@ import {
 } from "react-icons/fa";
 import FormulaireAjout from "./components/FormulaireAjout";
 import ModalEditionRDV from "./components/ModalEditionRDV";
-
-/* ========= API URL (Vercel => Render, sinon localhost) ========= */
-const API_URL = import.meta.env.VITE_API_URL || (window.location.origin.includes("vercel.app")
-  ? "https://garage-rdv-app-4.onrender.com"
-  : "http://localhost:5000");
-/* =============================================================== */
-
-/* ===== Texte multi-ligne en lecture seule =====
-   Un simple <div> stylé comme un champ : la hauteur s'adapte toute seule,
-   sans mesurer chaque ligne (l'ancien textarea bloquait la page avec
-   des milliers de résultats). */
-function AutoGrowTextarea({ value = "", className = "", style }) {
-  return (
-    <div
-      className={`form-control ${className}`}
-      style={{
-        whiteSpace: "pre-wrap",
-        textAlign: "left",
-        minHeight: "calc(1.5em + 0.75rem + 2px)",
-        ...style,
-      }}
-    >
-      {value}
-    </div>
-  );
-}
-/* ========================================== */
+import AutoGrowTextarea from "./components/AutoGrowTextarea";
+import { useNotify } from "./notify";
+import { api, REFRESH_EVENT } from "./api";
+import { todayLocal } from "./dates";
+import { useSingleFlight } from "./useSingleFlight";
 
 // Nombre de lignes affichées à la fois (bouton « Afficher plus » pour la suite)
 const PAGE_SIZE = 100;
@@ -59,9 +39,7 @@ const App = () => {
   const [rdvs, setRdvs] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const [selectedDate, setSelectedDate] = useState(
-    new Date().toISOString().split("T")[0]
-  );
+  const [selectedDate, setSelectedDate] = useState(todayLocal);
   const [selectedType, setSelectedType] = useState("tous");
   const [sortConfig, setSortConfig] = useState({ key: null, direction: "asc" });
   const [editModalRdv, setEditModalRdv] = useState(null);
@@ -71,6 +49,10 @@ const App = () => {
   const [filteredMode, setFilteredMode] = useState(null);
   const [deleteModal, setDeleteModal] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const [actionPending, runOnce] = useSingleFlight();
+  const notify = useNotify();
 
   // helpers compat champs DB
   const getTypeIntervention = (rdv) =>
@@ -88,21 +70,27 @@ const App = () => {
     return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  const fetchRDV = async () => {
+  // Une erreur de chargement est affichée : une liste vide ne doit pas
+  // faire croire qu'il n'y a aucun rendez-vous.
+  const fetchRDV = useCallback(async () => {
+    setLoading(true);
     try {
-      const res = await fetch(`${API_URL}/api/rdv`);
-      const data = await res.json();
-      setRdvs(data);
+      setRdvs(await api("/api/rdv"));
+      setLoadError(null);
     } catch (err) {
-      console.error("Erreur fetchRDV:", err);
+      setLoadError(err.message);
+    } finally {
+      setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchRDV();
-  }, []);
+    window.addEventListener(REFRESH_EVENT, fetchRDV);
+    return () => window.removeEventListener(REFRESH_EVENT, fetchRDV);
+  }, [fetchRDV]);
 
-  const todayDate = new Date().toISOString().split("T")[0];
+  const todayDate = todayLocal();
 
   // La saisie reste fluide : le filtrage suit avec un léger décalage
   const deferredSearch = useDeferredValue(search);
@@ -226,12 +214,12 @@ const App = () => {
 
   const goToToday = () => {
     setFilteredMode(null);
-    setSelectedDate(new Date().toISOString().split("T")[0]);
+    setSelectedDate(todayLocal());
   };
 
   const resetFilter = () => {
     setSearch("");
-    setSelectedDate(new Date().toISOString().split("T")[0]);
+    setSelectedDate(todayLocal());
     setSelectedType("tous");
     setFilteredMode(null);
     setSortConfig({ key: null, direction: "asc" });
@@ -243,20 +231,24 @@ const App = () => {
     setConfirmModal(true);
   };
 
-  const confirmPaiement = async () => {
+  // Paiement et suppression : bouton bloqué pendant l'envoi (pas de double-clic),
+  // et une réponse d'erreur du serveur n'est plus prise pour un succès.
+  const confirmPaiement = () => {
     if (!selectedRdv) return;
-    try {
-      await fetch(`${API_URL}/api/rdv/${selectedRdv.id}/terminer`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ moyenPaiement: selectedPaiement }),
-      });
-      fetchRDV();
-      setConfirmModal(false);
-      setSelectedRdv(null);
-    } catch {
-      alert("Erreur lors de la confirmation du paiement.");
-    }
+    runOnce(async () => {
+      try {
+        await api(`/api/rdv/${selectedRdv.id}/terminer`, {
+          method: "PATCH",
+          body: { moyenPaiement: selectedPaiement },
+        });
+        notify(`Paiement ${selectedPaiement} enregistré pour ${selectedRdv.client}.`);
+        setConfirmModal(false);
+        setSelectedRdv(null);
+        fetchRDV();
+      } catch (err) {
+        notify("Paiement non enregistré : " + err.message, "danger");
+      }
+    });
   };
 
   const openDeleteModal = (rdv) => {
@@ -264,18 +256,19 @@ const App = () => {
     setDeleteModal(true);
   };
 
-  const confirmDelete = async () => {
+  const confirmDelete = () => {
     if (!selectedRdv) return;
-    try {
-      await fetch(`${API_URL}/api/rdv/${selectedRdv.id}/supprimer`, {
-        method: "PATCH",
-      });
-      fetchRDV();
-      setDeleteModal(false);
-      setSelectedRdv(null);
-    } catch {
-      alert("Erreur lors de la suppression du rendez-vous.");
-    }
+    runOnce(async () => {
+      try {
+        await api(`/api/rdv/${selectedRdv.id}/supprimer`, { method: "PATCH" });
+        notify("Rendez-vous déplacé dans la corbeille.");
+        setDeleteModal(false);
+        setSelectedRdv(null);
+        fetchRDV();
+      } catch (err) {
+        notify("Suppression impossible : " + err.message, "danger");
+      }
+    });
   };
 
   /* ============= Rendu mobile (cartes) ============= */
@@ -534,7 +527,6 @@ const App = () => {
             fetchRDV();
             setEditModalRdv(null);
           }}
-          apiUrl={API_URL}
         />
       )}
 
@@ -548,10 +540,15 @@ const App = () => {
           <strong>{selectedRdv?.client}</strong> ?
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="secondary" onClick={() => setConfirmModal(false)}>
+          <Button
+            variant="secondary"
+            onClick={() => setConfirmModal(false)}
+            disabled={actionPending}
+          >
             Annuler
           </Button>
-          <Button variant="success" onClick={confirmPaiement}>
+          <Button variant="success" onClick={confirmPaiement} disabled={actionPending}>
+            {actionPending && <Spinner size="sm" className="me-2" />}
             Confirmer
           </Button>
         </Modal.Footer>
@@ -568,10 +565,15 @@ const App = () => {
           <strong>{selectedRdv?.date}</strong> ?
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="secondary" onClick={() => setDeleteModal(false)}>
+          <Button
+            variant="secondary"
+            onClick={() => setDeleteModal(false)}
+            disabled={actionPending}
+          >
             Annuler
           </Button>
-          <Button variant="danger" onClick={confirmDelete}>
+          <Button variant="danger" onClick={confirmDelete} disabled={actionPending}>
+            {actionPending && <Spinner size="sm" className="me-2" />}
             Supprimer
           </Button>
         </Modal.Footer>
@@ -661,6 +663,29 @@ const App = () => {
               Tous
             </Button>
           </div>
+
+          {/* État du chargement : erreur visible plutôt qu'une liste vide */}
+          {loadError && (
+            <Alert variant="danger" className="d-flex justify-content-between align-items-center">
+              <span>
+                Impossible de charger les rendez-vous : {loadError}
+              </span>
+              <Button variant="outline-danger" size="sm" onClick={fetchRDV} disabled={loading}>
+                Réessayer
+              </Button>
+            </Alert>
+          )}
+          {loading && (
+            <div className="text-center text-muted my-3">
+              <Spinner size="sm" className="me-2" />
+              Chargement des rendez-vous…
+            </div>
+          )}
+          {!loading && !loadError && sortedRDV.length === 0 && (
+            <p className="text-center text-muted my-3">
+              Aucun rendez-vous pour cette sélection.
+            </p>
+          )}
 
           {/* Desktop vs Mobile */}
           <div style={{ opacity: isSearching ? 0.6 : 1 }}>

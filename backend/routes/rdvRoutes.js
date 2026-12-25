@@ -18,6 +18,24 @@ function cleanTarif(value) {
   return Number.isNaN(n) ? null : n;
 }
 
+// Refuse les dates aberrantes (ex. an 275760) : AAAA-MM-JJ entre 2020 et dans 2 ans
+function dateError(date) {
+  const max = new Date();
+  max.setFullYear(max.getFullYear() + 2);
+  const maxIso = max.toISOString().slice(0, 10);
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return "Date invalide (format attendu AAAA-MM-JJ).";
+  }
+  if (date < "2020-01-01" || date > maxIso) {
+    return `Date hors limites (entre 2020-01-01 et ${maxIso}).`;
+  }
+  return null;
+}
+
+function tarifError(tarif) {
+  return tarif !== null && tarif < 0 ? "Le tarif ne peut pas être négatif." : null;
+}
+
 // Lister tous les RDV
 router.get("/", async (req, res) => {
   try {
@@ -49,6 +67,9 @@ router.post("/", async (req, res) => {
     prisePar = cleanString(prisePar);
     typeIntervention = cleanString(typeIntervention);
     tarif = cleanTarif(tarif);
+
+    const invalid = dateError(date) || tarifError(tarif);
+    if (invalid) return res.status(400).json({ error: invalid });
 
     const row = await db.get(
       `
@@ -104,6 +125,9 @@ router.put("/:id", async (req, res) => {
     prisePar = cleanString(prisePar);
     typeIntervention = cleanString(typeIntervention);
     tarif = cleanTarif(tarif);
+
+    const invalid = dateError(date) || tarifError(tarif);
+    if (invalid) return res.status(400).json({ error: invalid });
 
     await db.run(
       `
@@ -173,6 +197,9 @@ router.patch("/:id/restaurer", async (req, res) => {
   try {
     const { id } = req.params;
     const { date } = req.body;
+
+    const invalid = dateError(date);
+    if (invalid) return res.status(400).json({ error: invalid });
 
     await db.run("UPDATE rdv SET deleted=0, date=$1 WHERE id=$2", [date, id]);
     res.json({ success: true });
