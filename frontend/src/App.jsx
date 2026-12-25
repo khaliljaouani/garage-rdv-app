@@ -331,78 +331,83 @@ const App = () => {
           </Card.Title>
 
           {/* Barre de recherche */}
-          <Row className="mb-3 g-2">
-            <Col md={6}>
+          <Row className="mb-2 mb-md-3 g-2">
+            <Col xs={12} md={6}>
               <Form.Control
                 placeholder="Nom, véhicule, immatriculation ou téléphone"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </Col>
-            <Col md={3}>
+            <Col xs={7} md={3}>
               <Form.Control
                 type="date"
+                aria-label="Date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
               />
             </Col>
-            <Col md={3}>
-              <Button className="w-100" variant="dark" onClick={resetFilter}>
+            <Col xs={5} md={3}>
+              <Button className="w-100 app-filter-btn" variant="dark" onClick={resetFilter}>
                 Réinitialiser
               </Button>
             </Col>
           </Row>
 
-          {/* Navigation jours */}
-          <Row className="mb-3 g-2">
-            <Col xs={12} md={4}>
+          {/* Navigation jours (libellés courts sur mobile) */}
+          <Row className="mb-2 mb-md-3 g-2">
+            <Col xs={4}>
               <Button
                 variant="outline-primary"
-                className="w-100"
+                className="w-100 app-filter-btn"
                 onClick={showAllPreviousDays}
+                aria-label="Tous les jours précédents"
               >
-                ← Tous les jours précédents
+                ← <span className="d-none d-md-inline">Tous les jours précédents</span>
+                <span className="d-md-none">Précédents</span>
               </Button>
             </Col>
-            <Col xs={12} md={4}>
+            <Col xs={4}>
               <Button
                 variant="outline-secondary"
-                className="w-100"
+                className="w-100 app-filter-btn"
                 onClick={goToToday}
               >
                 Aujourd&apos;hui
               </Button>
             </Col>
-            <Col xs={12} md={4}>
+            <Col xs={4}>
               <Button
                 variant="outline-primary"
-                className="w-100"
+                className="w-100 app-filter-btn"
                 onClick={showAllNextDays}
+                aria-label="Tous les jours suivants"
               >
-                Tous les jours suivants →
+                <span className="d-none d-md-inline">Tous les jours suivants</span>
+                <span className="d-md-none">Suivants</span> →
               </Button>
             </Col>
           </Row>
 
           {/* Filtres type */}
-          <div className="d-flex flex-column flex-md-row gap-2 mb-3">
+          <div className="d-flex gap-2 mb-3">
             <Button
               variant={selectedType === "diagnostic" ? "info" : "outline-info"}
-              className="w-100"
+              className="w-100 app-filter-btn"
               onClick={() => setSelectedType("diagnostic")}
             >
               Diagnostic
             </Button>
             <Button
               variant={selectedType === "mecanique" ? "warning" : "outline-warning"}
-              className="w-100"
+              className="w-100 app-filter-btn"
               onClick={() => setSelectedType("mecanique")}
             >
               Mécanique
             </Button>
             <Button
               variant={selectedType === "tous" ? "dark" : "outline-dark"}
-              className="w-100"
+              className="w-100 app-filter-btn"
               onClick={() => setSelectedType("tous")}
             >
               Tous

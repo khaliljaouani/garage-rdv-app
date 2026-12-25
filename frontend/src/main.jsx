@@ -18,7 +18,7 @@ createRoot(document.getElementById('root')).render(
     <NotificationsProvider>
       <Router>
         {/* Barre du haut */}
-        <div className="p-3 bg-light border-bottom mb-3 d-flex justify-content-between align-items-center">
+        <div className="app-topbar p-3 bg-light border-bottom mb-3 d-flex justify-content-between align-items-center">
 
           {/* Liens de navigation */}
           <nav className="d-flex gap-3">

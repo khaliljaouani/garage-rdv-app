@@ -563,3 +563,46 @@ a.rdv-phone.rdv-link:hover {
   font-size: 1.05rem;
   max-width: 460px;
 }
+
+/* Mobile : en-tête et filtres compacts, pour voir les rendez-vous plus vite */
+@media (max-width: 767.98px) {
+  .app-topbar {
+    padding: 0.5rem 1rem !important;
+    margin-bottom: 0 !important;
+  }
+  .app-filter-btn {
+    height: 100%;
+    min-height: 38px;
+    padding: 0.375rem 0.25rem;
+    font-size: 0.875rem;
+    white-space: nowrap;
+  }
+  .rdv-summary {
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+  .rdv-summary > div {
+    padding: 0.35rem 0.7rem;
+  }
+  .rdv-summary-value {
+    font-size: 1rem;
+  }
+  .rdv-summary-label {
+    font-size: 0.7rem;
+  }
+}
+/* 360–399 px (la plupart des Android) : un peu d'air autour des libellés */
+@media (min-width: 360px) and (max-width: 399.98px) {
+  .app-filter-btn {
+    font-size: 0.8rem;
+    padding-left: 0.15rem;
+    padding-right: 0.15rem;
+  }
+}
+@media (max-width: 359.98px) {
+  .app-filter-btn {
+    padding-left: 0;
+    padding-right: 0;
+    font-size: 0.75rem;
+  }
+}
