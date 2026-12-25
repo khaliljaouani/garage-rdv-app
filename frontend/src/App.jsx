@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useLayoutEffect } from "react";
+import React, { useEffect, useState, useMemo, useDeferredValue } from "react";
 import {
   Container,
   Button,
@@ -31,36 +31,29 @@ const API_URL = import.meta.env.VITE_API_URL || (window.location.origin.includes
   : "http://localhost:5000");
 /* =============================================================== */
 
-/* ===== Textarea auto-height (autogrow) ===== */
-function AutoGrowTextarea({ value = "", className, style, ...props }) {
-  const ref = useRef(null);
-
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    el.style.height = "0px";
-    el.style.height = el.scrollHeight + "px";
-  }, [value]);
-
+/* ===== Texte multi-ligne en lecture seule =====
+   Un simple <div> stylé comme un champ : la hauteur s'adapte toute seule,
+   sans mesurer chaque ligne (l'ancien textarea bloquait la page avec
+   des milliers de résultats). */
+function AutoGrowTextarea({ value = "", className = "", style }) {
   return (
-    <Form.Control
-      as="textarea"
-      ref={ref}
-      value={value}
-      readOnly
-      rows={1}
-      className={className}
+    <div
+      className={`form-control ${className}`}
       style={{
-        overflow: "hidden",
-        resize: "none",
         whiteSpace: "pre-wrap",
+        textAlign: "left",
+        minHeight: "calc(1.5em + 0.75rem + 2px)",
         ...style,
       }}
-      {...props}
-    />
+    >
+      {value}
+    </div>
   );
 }
 /* ========================================== */
+
+// Nombre de lignes affichées à la fois (bouton « Afficher plus » pour la suite)
+const PAGE_SIZE = 100;
 
 const App = () => {
   const [rdvs, setRdvs] = useState([]);
@@ -111,68 +104,83 @@ const App = () => {
 
   const todayDate = new Date().toISOString().split("T")[0];
 
-  // Filtrage
-  let filteredRDV;
-  if (search.trim() !== "") {
-    filteredRDV = rdvs.filter((rdv) => {
-      const matchSearch = `${rdv.client} ${rdv.vehicule} ${
-        rdv.immatriculation
-      } ${rdv.telephone || ""}`
-        .toLowerCase()
-        .includes(search.toLowerCase());
-      const typeField = getTypeIntervention(rdv);
-      const matchType = selectedType === "tous" || typeField === selectedType;
-      return matchSearch && matchType && rdv.deleted !== 1;
-    });
-  } else {
-    filteredRDV = rdvs.filter((rdv) => {
-      const typeField = getTypeIntervention(rdv);
-      const matchType = selectedType === "tous" || typeField === selectedType;
-      if (filteredMode === "previous")
-        return matchType && rdv.date < todayDate && rdv.deleted !== 1;
-      if (filteredMode === "next")
-        return matchType && rdv.date > todayDate && rdv.deleted !== 1;
-      return matchType && rdv.date === selectedDate && rdv.deleted !== 1;
-    });
-  }
+  // La saisie reste fluide : le filtrage suit avec un léger décalage
+  const deferredSearch = useDeferredValue(search);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
-  // Tri
-  const sortedRDV = [...filteredRDV].sort((a, b) => {
-    if (!sortConfig.key) {
-      if (a.date >= todayDate && b.date >= todayDate) {
-        return new Date(a.date) - new Date(b.date);
+  // Revenir aux premières lignes dès qu'un filtre change
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [deferredSearch, selectedDate, selectedType, filteredMode, sortConfig]);
+
+  // Filtrage + tri recalculés seulement quand les données ou filtres changent
+  const sortedRDV = useMemo(() => {
+    const searchLower = deferredSearch.trim().toLowerCase();
+    let filteredRDV;
+    if (searchLower !== "") {
+      filteredRDV = rdvs.filter((rdv) => {
+        const matchSearch = `${rdv.client} ${rdv.vehicule} ${
+          rdv.immatriculation
+        } ${rdv.telephone || ""}`
+          .toLowerCase()
+          .includes(searchLower);
+        const typeField = getTypeIntervention(rdv);
+        const matchType = selectedType === "tous" || typeField === selectedType;
+        return matchSearch && matchType && rdv.deleted !== 1;
+      });
+    } else {
+      filteredRDV = rdvs.filter((rdv) => {
+        const typeField = getTypeIntervention(rdv);
+        const matchType = selectedType === "tous" || typeField === selectedType;
+        if (filteredMode === "previous")
+          return matchType && rdv.date < todayDate && rdv.deleted !== 1;
+        if (filteredMode === "next")
+          return matchType && rdv.date > todayDate && rdv.deleted !== 1;
+        return matchType && rdv.date === selectedDate && rdv.deleted !== 1;
+      });
+    }
+
+    // Tri
+    return filteredRDV.sort((a, b) => {
+      if (!sortConfig.key) {
+        if (a.date >= todayDate && b.date >= todayDate) {
+          return new Date(a.date) - new Date(b.date);
+        }
+        if (a.date < todayDate && b.date < todayDate) {
+          return new Date(b.date) - new Date(a.date);
+        }
+        return a.date >= todayDate ? -1 : 1;
       }
-      if (a.date < todayDate && b.date < todayDate) {
-        return new Date(b.date) - new Date(a.date);
+
+      if (sortConfig.key === "etat") {
+        const order = { en_attente: 0, termine: 1 };
+        const valA = order[a.etat] ?? 0;
+        const valB = order[b.etat] ?? 0;
+        return sortConfig.direction === "asc" ? valA - valB : valB - valA;
       }
-      return a.date >= todayDate ? -1 : 1;
-    }
 
-    if (sortConfig.key === "etat") {
-      const order = { en_attente: 0, termine: 1 };
-      const valA = order[a.etat] ?? 0;
-      const valB = order[b.etat] ?? 0;
-      return sortConfig.direction === "asc" ? valA - valB : valB - valA;
-    }
+      if (sortConfig.key === "tarif") {
+        return sortConfig.direction === "asc"
+          ? (a.tarif || 0) - (b.tarif || 0)
+          : (b.tarif || 0) - (a.tarif || 0);
+      }
 
-    if (sortConfig.key === "tarif") {
+      if (sortConfig.key === "date") {
+        return sortConfig.direction === "asc"
+          ? new Date(a.date) - new Date(b.date)
+          : new Date(b.date) - new Date(a.date);
+      }
+
+      const valA = a[sortConfig.key] ?? "";
+      const valB = b[sortConfig.key] ?? "";
       return sortConfig.direction === "asc"
-        ? (a.tarif || 0) - (b.tarif || 0)
-        : (b.tarif || 0) - (a.tarif || 0);
-    }
+        ? String(valA).localeCompare(String(valB))
+        : String(valB).localeCompare(String(valA));
+    });
+  }, [rdvs, deferredSearch, selectedDate, selectedType, filteredMode, sortConfig, todayDate]);
 
-    if (sortConfig.key === "date") {
-      return sortConfig.direction === "asc"
-        ? new Date(a.date) - new Date(b.date)
-        : new Date(b.date) - new Date(a.date);
-    }
-
-    const valA = a[sortConfig.key] ?? "";
-    const valB = b[sortConfig.key] ?? "";
-    return sortConfig.direction === "asc"
-      ? String(valA).localeCompare(String(valB))
-      : String(valB).localeCompare(String(valA));
-  });
+  const visibleRDV = sortedRDV.slice(0, visibleCount);
+  const isSearching = search !== deferredSearch;
 
   const renderSortIcon = (key) => {
     if (sortConfig.key !== key) return null;
@@ -273,7 +281,7 @@ const App = () => {
   /* ============= Rendu mobile (cartes) ============= */
   const renderMobileList = () => (
     <div>
-      {sortedRDV.map((rdv) => (
+      {visibleRDV.map((rdv) => (
         <Card key={rdv.id} className="app-mobile-card">
           <Card.Body>
             <div className="d-flex justify-content-between align-items-center mb-2">
@@ -412,7 +420,7 @@ const App = () => {
         </tr>
       </thead>
       <tbody>
-        {sortedRDV.map((rdv) => (
+        {visibleRDV.map((rdv) => (
           <tr
             key={rdv.id}
             className={rdv.etat === "termine" ? "table-success" : ""}
@@ -655,7 +663,19 @@ const App = () => {
           </div>
 
           {/* Desktop vs Mobile */}
-          {isMobile ? renderMobileList() : renderDesktopTable()}
+          <div style={{ opacity: isSearching ? 0.6 : 1 }}>
+            {isMobile ? renderMobileList() : renderDesktopTable()}
+          </div>
+
+          {sortedRDV.length > visibleCount && (
+            <Button
+              variant="outline-secondary"
+              className="w-100 mt-2"
+              onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
+            >
+              Afficher plus ({sortedRDV.length - visibleCount} restants)
+            </Button>
+          )}
         </Card.Body>
       </Card>
     </Container>
