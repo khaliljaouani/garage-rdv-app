@@ -2,10 +2,9 @@ const { app, BrowserWindow, dialog } = require('electron');
 const path = require('path');
 const isDev = !app.isPackaged;
 const { autoUpdater } = require('electron-updater');
-require('dotenv').config(); // Chargement des variables d’environnement
 
-// 🚀 Lancer le backend (Express + SQLite)
-require(path.join(__dirname, 'backend', 'server.js'));
+// ℹ️ Plus de backend embarqué : l'interface appelle directement l'API en ligne
+// (VITE_API_URL, voir frontend/.env.production). Aucun secret n'est livré.
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -13,8 +12,8 @@ function createWindow() {
     height: 800,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
-      nodeIntegration: true,
-      contextIsolation: false,
+      nodeIntegration: false,
+      contextIsolation: true,
     },
   });
 
@@ -27,11 +26,7 @@ function createWindow() {
 
   // 🔄 Mises à jour (production uniquement)
   if (!isDev) {
-    // ⚠️ Jeton d'accès pour les dépôts privés GitHub
-    autoUpdater.requestHeaders = {
-      Authorization: `token ${process.env.GH_TOKEN}`
-    };
-
+    // Dépôt public : aucun jeton n'est nécessaire pour télécharger les mises à jour
     autoUpdater.checkForUpdatesAndNotify();
 
     autoUpdater.on('update-available', () => {

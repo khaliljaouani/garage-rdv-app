@@ -3,3 +3,5 @@ release/
 *.exe
 *.db
 .env
+.env.*
+!frontend/.env.production
