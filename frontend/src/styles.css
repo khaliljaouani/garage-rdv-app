@@ -341,3 +341,16 @@ body {
 .rdv-card.rdv-paid {
   border-left: 4px solid #22c55e;
 }
+
+/* Sélection vide : le tableau reste affiché avec un message */
+.rdv-empty {
+  text-align: center;
+  color: #94a3b8;
+  font-style: italic;
+  padding: 2rem 1rem !important;
+}
+.rdv-empty-card {
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+  background: #fff;
+}

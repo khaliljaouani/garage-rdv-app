@@ -1,28 +1,15 @@
 // Corbeille.jsx
-import React, { useCallback, useEffect, useState } from "react";
-import {
-  Alert,
-  Table,
-  Button,
-  Modal,
-  Form,
-  Card,
-  Badge,
-  Row,
-  Col,
-  Spinner,
-} from "react-bootstrap";
-import {
-  FaTools,
-  FaStethoscope,
-  FaCar,
-  FaCalendarAlt,
-} from "react-icons/fa";
-import AutoGrowTextarea from "./AutoGrowTextarea";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Alert, Button, Modal, Form, Card, Spinner } from "react-bootstrap";
+import RdvList, { RdvSummary } from "./RdvList";
 import { useNotify } from "../notify";
 import { api, REFRESH_EVENT } from "../api";
-import { DATE_MIN, dateMax, isValidRdvDate } from "../dates";
+import { DATE_MIN, dateMax, isValidRdvDate, todayLocal } from "../dates";
+import { formatDayLong } from "../format";
 import { useSingleFlight } from "../useSingleFlight";
+
+// Nombre de lignes affichées à la fois (bouton « Afficher plus » pour la suite)
+const PAGE_SIZE = 100;
 
 const Corbeille = () => {
   const [rdvs, setRdvs] = useState([]);
@@ -32,17 +19,9 @@ const Corbeille = () => {
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [restoring, runOnce] = useSingleFlight();
   const notify = useNotify();
-
-  // compat colonnes (SQLite / Postgres)
-  const getTypeIntervention = (rdv) =>
-    rdv.typeIntervention ?? rdv.typeintervention ?? "";
-
-  const getPrisPar = (rdv) => rdv.prisePar ?? rdv.prisepar ?? "";
-
-  const getMoyenPaiement = (rdv) =>
-    rdv.moyenPaiement ?? rdv.moyenpaiement ?? "";
 
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth < 768);
@@ -69,6 +48,12 @@ const Corbeille = () => {
     return () => window.removeEventListener(REFRESH_EVENT, fetchDeletedRDV);
   }, [fetchDeletedRDV]);
 
+  // Du plus récent au plus ancien, regroupés par jour
+  const sortedRDV = useMemo(
+    () => [...rdvs].sort((a, b) => String(b.date).localeCompare(String(a.date))),
+    [rdvs]
+  );
+
   const openRestoreModal = (rdv) => {
     setSelectedRdv(rdv);
     setNewDate(rdv.date);
@@ -84,7 +69,7 @@ const Corbeille = () => {
           method: "PATCH",
           body: { date: newDate },
         });
-        notify(`Rendez-vous de ${selectedRdv.client} restauré au ${newDate}.`);
+        notify(`Rendez-vous de ${selectedRdv.client} restauré au ${formatDayLong(newDate).toLowerCase()}.`);
         setRestoreModal(false);
         setSelectedRdv(null);
         await fetchDeletedRDV();
@@ -94,186 +79,49 @@ const Corbeille = () => {
     });
   };
 
-  const renderBadge = (type) => {
-    switch (type) {
-      case "diagnostic":
-        return (
-          <Badge bg="info">
-            <FaStethoscope className="me-1" /> Diagnostic
-          </Badge>
-        );
-      case "mecanique":
-        return (
-          <Badge bg="warning" text="dark">
-            <FaTools className="me-1" /> Mécanique
-          </Badge>
-        );
-      default:
-        return type;
-    }
-  };
-
-  /* ========== Rendu mobile (cartes) ========== */
-  const renderMobile = () => (
-    <div className="d-flex flex-column gap-3">
-      {rdvs.map((rdv) => (
-        <Card key={rdv.id} className="app-mobile-card">
-          <Card.Body>
-            <div className="d-flex justify-content-between align-items-center mb-2">
-              <div>
-                <div className="app-card-title d-flex align-items-center gap-2">
-                  <FaCar />
-                  <span>{rdv.vehicule || "Véhicule"}</span>
-                </div>
-                <small className="text-muted">
-                  {rdv.immatriculation} • {rdv.client}
-                </small>
-              </div>
-              <div className="text-end">
-                <div className="app-mobile-chip mb-1">
-                  <FaCalendarAlt className="me-1" />
-                  {rdv.date}
-                </div>
-                <div>{renderBadge(getTypeIntervention(rdv))}</div>
-              </div>
-            </div>
-
-            <div className="mb-2">
-              <small className="text-muted">Intervention</small>
-              <AutoGrowTextarea value={rdv.intervention} />
-            </div>
-
-            <Row className="mb-2">
-              <Col xs={6}>
-                <small className="text-muted d-block">Téléphone</small>
-                <span>{rdv.telephone || "-"}</span>
-              </Col>
-              <Col xs={6} className="text-end">
-                <small className="text-muted d-block">Tarif</small>
-                <span>
-                  {rdv.tarif != null && rdv.tarif !== ""
-                    ? `${rdv.tarif} €`
-                    : "-"}
-                </span>
-              </Col>
-            </Row>
-
-            <Row className="mb-2">
-              <Col xs={6}>
-                <small className="text-muted d-block">Pris par</small>
-                <span>{getPrisPar(rdv) || "-"}</span>
-              </Col>
-              <Col xs={6} className="text-end">
-                <small className="text-muted d-block">État</small>
-                {rdv.etat === "termine" ? (
-                  <Badge bg="success">
-                    Payé ({getMoyenPaiement(rdv) || "?"})
-                  </Badge>
-                ) : (
-                  <Badge bg="warning" text="dark">
-                    En attente
-                  </Badge>
-                )}
-              </Col>
-            </Row>
-
-            <div className="d-grid mt-2">
-              <Button
-                variant="success"
-                size="sm"
-                onClick={() => openRestoreModal(rdv)}
-              >
-                Restaurer
-              </Button>
-            </div>
-          </Card.Body>
-        </Card>
-      ))}
-    </div>
-  );
-
-  /* ========== Rendu desktop (table) ========== */
-  const renderDesktop = () => (
-    <Table bordered hover responsive className="text-center align-middle mt-3">
-      <thead>
-        <tr>
-          <th>Véhicule</th>
-          <th>Immatriculation</th>
-          <th>Client</th>
-          <th>Téléphone</th>
-          <th>Intervention</th>
-          <th>Tarif (€)</th>
-          <th>Date</th>
-          <th>Type</th>
-          <th>Pris par</th>
-          <th>État</th>
-          <th>Action</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rdvs.map((rdv) => (
-          <tr key={rdv.id}>
-            <td>{rdv.vehicule}</td>
-            <td>{rdv.immatriculation}</td>
-            <td>{rdv.client}</td>
-            <td>{rdv.telephone || "-"}</td>
-            <td style={{ minWidth: 260 }}>
-              <AutoGrowTextarea value={rdv.intervention} />
-            </td>
-            <td>
-              {rdv.tarif != null && rdv.tarif !== "" ? `${rdv.tarif} €` : "-"}
-            </td>
-            <td>{rdv.date}</td>
-            <td>{renderBadge(getTypeIntervention(rdv))}</td>
-            <td>{getPrisPar(rdv) || "-"}</td>
-            <td>
-              {rdv.etat === "termine" ? (
-                <Badge bg="success">
-                  Payé ({getMoyenPaiement(rdv) || "?"})
-                </Badge>
-              ) : (
-                <Badge bg="warning" text="dark">
-                  En attente
-                </Badge>
-              )}
-            </td>
-            <td>
-              <Button
-                variant="success"
-                size="sm"
-                onClick={() => openRestoreModal(rdv)}
-              >
-                Restaurer
-              </Button>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </Table>
-  );
+  const dataReady = !loadError && !(loading && rdvs.length === 0);
 
   return (
     <Card className="p-3 app-card">
-      <h3 className="mb-3">🗑️ Corbeille - Rendez-vous supprimés</h3>
+      <h3 className="mb-3 app-section-title">🗑️ Corbeille - Rendez-vous supprimés</h3>
 
-      {loadError ? (
+      {loadError && (
         <Alert variant="danger" className="d-flex justify-content-between align-items-center">
           <span>Impossible de charger la corbeille : {loadError}</span>
           <Button variant="outline-danger" size="sm" onClick={fetchDeletedRDV} disabled={loading}>
             Réessayer
           </Button>
         </Alert>
-      ) : loading && rdvs.length === 0 ? (
+      )}
+      {loading && rdvs.length === 0 && !loadError && (
         <div className="text-center text-muted my-3">
           <Spinner size="sm" className="me-2" />
           Chargement de la corbeille…
         </div>
-      ) : rdvs.length === 0 ? (
-        <p className="text-muted">Aucun rendez-vous dans la corbeille.</p>
-      ) : isMobile ? (
-        renderMobile()
-      ) : (
-        renderDesktop()
+      )}
+
+      {dataReady && (
+        <>
+          <RdvSummary rdvs={sortedRDV} />
+          <RdvList
+            rdvs={sortedRDV.slice(0, visibleCount)}
+            allRdvs={sortedRDV}
+            grouped
+            todayDate={todayLocal()}
+            isMobile={isMobile}
+            onRestore={openRestoreModal}
+            emptyMessage="La corbeille est vide."
+          />
+          {sortedRDV.length > visibleCount && (
+            <Button
+              variant="outline-secondary"
+              className="w-100 mt-2"
+              onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
+            >
+              Afficher plus ({sortedRDV.length - visibleCount} restants)
+            </Button>
+          )}
+        </>
       )}
 
       {/* Modal restauration */}
@@ -285,7 +133,9 @@ const Corbeille = () => {
           <Modal.Body>
             <p>
               Vous allez restaurer le rendez-vous de{" "}
-              <strong>{selectedRdv?.client}</strong>.<br />
+              <strong>{selectedRdv?.client}</strong>
+              {selectedRdv?.vehicule && <> ({selectedRdv.vehicule} {selectedRdv.immatriculation})</>}.
+              <br />
               Choisissez une nouvelle date :
             </p>
             <Form.Control

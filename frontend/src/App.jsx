@@ -151,6 +151,11 @@ const App = () => {
 
   const visibleRDV = sortedRDV.slice(0, visibleCount);
   const isSearching = search !== deferredSearch;
+  // Données prêtes : pas d'erreur, et pas le tout premier chargement
+  const dataReady = !loadError && !(loading && rdvs.length === 0);
+  // Un seul jour affiché (ni recherche, ni « tous les jours ») : son en-tête
+  // reste visible même s'il n'a aucun rendez-vous
+  const singleDay = !filteredMode && !deferredSearch.trim() && selectedDate ? selectedDate : null;
 
   const handleSort = (key) => {
     setSortConfig((prev) => ({
@@ -419,28 +424,35 @@ const App = () => {
               Chargement des rendez-vous…
             </div>
           )}
-          {!loading && !loadError && sortedRDV.length === 0 && (
-            <p className="text-center text-muted my-3">
-              Aucun rendez-vous pour cette sélection.
-            </p>
-          )}
 
           {/* Desktop vs Mobile */}
-          {!loading && !loadError && sortedRDV.length > 0 && <RdvSummary rdvs={sortedRDV} />}
+          {/* Synthèse et tableau toujours visibles une fois les données chargées,
+              même pour une journée vide (0 RDV, 0 €) */}
+          {dataReady && <RdvSummary rdvs={sortedRDV} />}
 
           <div style={{ opacity: isSearching ? 0.6 : 1 }}>
-            <RdvList
-              rdvs={visibleRDV}
-              allRdvs={sortedRDV}
-              grouped={!sortConfig.key || sortConfig.key === "date"}
-              todayDate={todayDate}
-              isMobile={isMobile}
-              sortConfig={sortConfig}
-              onSort={handleSort}
-              onPay={openPaiementModal}
-              onEdit={setEditModalRdv}
-              onDelete={openDeleteModal}
-            />
+            {dataReady && (
+              <RdvList
+                emptyDay={singleDay}
+                emptyMessage={
+                  deferredSearch.trim()
+                    ? `Aucun rendez-vous ne correspond à « ${deferredSearch.trim()} ».`
+                    : singleDay
+                      ? "Aucun rendez-vous ce jour-là."
+                      : "Aucun rendez-vous pour cette sélection."
+                }
+                rdvs={visibleRDV}
+                allRdvs={sortedRDV}
+                grouped={!sortConfig.key || sortConfig.key === "date"}
+                todayDate={todayDate}
+                isMobile={isMobile}
+                sortConfig={sortConfig}
+                onSort={handleSort}
+                onPay={openPaiementModal}
+                onEdit={setEditModalRdv}
+                onDelete={openDeleteModal}
+              />
+            )}
           </div>
 
           {sortedRDV.length > visibleCount && (

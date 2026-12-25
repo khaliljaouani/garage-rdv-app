@@ -11,6 +11,7 @@ import {
   FaPencilAlt,
   FaTrash,
   FaPhoneAlt,
+  FaUndo,
 } from "react-icons/fa";
 import { PAIEMENT_LABEL, formatDayLong, formatDayShort, formatEuro, formatPhone } from "../format";
 
@@ -64,7 +65,17 @@ function Plate({ value }) {
   return value ? <span className="rdv-plate">{value}</span> : null;
 }
 
-function Actions({ rdv, onPay, onEdit, onDelete, block }) {
+function Actions({ rdv, onPay, onEdit, onDelete, onRestore, block }) {
+  // Corbeille : une seule action, quel que soit le statut
+  if (onRestore) {
+    return (
+      <div className={`rdv-actions ${block ? "rdv-actions-block" : ""}`}>
+        <Button size="sm" variant="success" onClick={() => onRestore(rdv)} title="Restaurer ce rendez-vous">
+          <FaUndo className="me-1" /> Restaurer
+        </Button>
+      </div>
+    );
+  }
   if (isPaid(rdv)) return null;
   return (
     <div className={`rdv-actions ${block ? "rdv-actions-block" : ""}`}>
@@ -149,6 +160,9 @@ export function RdvSummary({ rdvs }) {
  * - rdvs : lignes affichées (déjà filtrées, triées et paginées)
  * - allRdvs : toute la sélection, pour les totaux par jour
  * - grouped : regroupe par jour (tri par défaut ou par date)
+ * - onRestore : mode corbeille (bouton « Restaurer » à la place des actions)
+ * - emptyDay / emptyMessage : affichage quand la sélection est vide
+ *   (le tableau reste visible, avec l'en-tête du jour sélectionné)
  */
 export default function RdvList({
   rdvs,
@@ -156,11 +170,14 @@ export default function RdvList({
   grouped,
   todayDate,
   isMobile,
-  sortConfig,
+  sortConfig = { key: null },
   onSort,
   onPay,
   onEdit,
   onDelete,
+  onRestore,
+  emptyDay = null,
+  emptyMessage = "Aucun rendez-vous.",
 }) {
   const [expanded, setExpanded] = useState(() => new Set());
   const toggle = (id) =>
@@ -194,12 +211,19 @@ export default function RdvList({
     );
   };
 
-  if (rdvs.length === 0) return null;
+  const actionProps = { onPay, onEdit, onDelete, onRestore };
+  const isEmpty = rdvs.length === 0;
 
   /* ============= Mobile : cartes ============= */
   if (isMobile) {
     return (
       <div>
+        {isEmpty && (
+          <>
+            {emptyDay && <div className="rdv-day-header rdv-day-header-mobile">{dayLabel(emptyDay)}</div>}
+            <div className="rdv-empty rdv-empty-card">{emptyMessage}</div>
+          </>
+        )}
         {rdvs.map((rdv, i) => (
           <Fragment key={rdv.id}>
             {grouped && (i === 0 || rdvs[i - 1].date !== rdv.date) && (
@@ -228,7 +252,7 @@ export default function RdvList({
                   {!grouped && <div className="text-muted small">{formatDayShort(rdv.date)}</div>}
                 </div>
                 <Intervention rdv={rdv} expanded={expanded.has(rdv.id)} onToggle={() => toggle(rdv.id)} />
-                <Actions rdv={rdv} onPay={onPay} onEdit={onEdit} onDelete={onDelete} block />
+                <Actions rdv={rdv} {...actionProps} block />
               </Card.Body>
             </Card>
           </Fragment>
@@ -238,7 +262,10 @@ export default function RdvList({
   }
 
   /* ============= Ordinateur : tableau ============= */
-  const sortHeader = (col, children, className = "") => (
+  const sortHeader = (col, children, className = "") =>
+    !onSort ? (
+      <th key={col} className={className}>{children}</th>
+    ) : (
     <th key={col} className={`rdv-sortable ${className}`} onClick={() => onSort(col)}>
       {children}{" "}
       {sortConfig.key === col ? (
@@ -265,6 +292,20 @@ export default function RdvList({
           </tr>
         </thead>
         <tbody>
+          {isEmpty && emptyDay && (
+            <tr className="rdv-day-row">
+              <td colSpan={colCount}>
+                <div className="rdv-day-header">{dayLabel(emptyDay)}</div>
+              </td>
+            </tr>
+          )}
+          {isEmpty && (
+            <tr>
+              <td colSpan={colCount} className="rdv-empty">
+                {emptyMessage}
+              </td>
+            </tr>
+          )}
           {rdvs.map((rdv, i) => (
             <Fragment key={rdv.id}>
               {grouped && (i === 0 || rdvs[i - 1].date !== rdv.date) && (
@@ -296,7 +337,7 @@ export default function RdvList({
                   <StatusPill rdv={rdv} />
                 </td>
                 <td className="text-end">
-                  <Actions rdv={rdv} onPay={onPay} onEdit={onEdit} onDelete={onDelete} />
+                  <Actions rdv={rdv} {...actionProps} />
                 </td>
               </tr>
             </Fragment>

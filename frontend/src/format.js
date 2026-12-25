@@ -29,7 +29,7 @@ function parseDay(iso) {
 // « Mercredi 24 décembre 2026 »
 export function formatDayLong(iso) {
   const d = parseDay(iso);
-  if (!d) return iso || "Sans date";
+  if (!d) return iso ? `Date invalide (${iso})` : "Sans date";
   const s = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
