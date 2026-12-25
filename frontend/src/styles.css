@@ -483,26 +483,8 @@ a.rdv-phone.rdv-link:hover {
   }
 }
 
-/* Montants de synthèse floutés par défaut (bouton œil pour les afficher) */
+/* Montants de synthèse toujours floutés (écran visible au comptoir) */
 .montant-prive {
   filter: blur(7px);
   user-select: none;
-  transition: filter 0.2s ease;
-}
-.montants-visibles .montant-prive {
-  filter: none;
-  user-select: auto;
-}
-.rdv-eye {
-  position: absolute;
-  top: 0.45rem;
-  right: 0.5rem;
-  border: none;
-  background: transparent;
-  color: #64748b;
-  padding: 0.2rem;
-  line-height: 1;
-}
-.rdv-eye:hover {
-  color: #0f172a;
 }
