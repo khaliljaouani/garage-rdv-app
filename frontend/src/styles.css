@@ -493,11 +493,23 @@ a.rdv-phone.rdv-link:hover {
 .rdv-actions-stack {
   display: inline-flex;
   flex-direction: column;
-  align-items: stretch;
+  align-items: flex-end;
   gap: 0.35rem;
 }
+/* Même largeur sur toutes les lignes (payées ou non) */
 .rdv-doc-btn {
   white-space: nowrap;
+  width: 8.25rem;
+  font-size: 0.8rem;
+  padding-left: 0.35rem;
+  padding-right: 0.35rem;
+}
+/* Cartes mobiles : toute la largeur, comme les autres boutons */
+.rdv-actions-stack.rdv-actions-block {
+  align-items: stretch;
+}
+.rdv-actions-block .rdv-doc-btn {
+  width: 100%;
 }
 
 /* Page Devis / Facture en maintenance */
