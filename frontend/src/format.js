@@ -13,6 +13,32 @@ export function formatEuro(value) {
   return Number.isNaN(n) ? "—" : euro.format(n);
 }
 
+// Clé d'un client : chiffres du téléphone, « +33 6… » ramené à « 06… »
+export function normPhone(value) {
+  const digits = String(value || "").replace(/\D/g, "");
+  return digits.length === 11 && digits.startsWith("33") ? "0" + digits.slice(2) : digits;
+}
+
+// Clé d'un véhicule : plaque en majuscules sans tirets ni espaces
+export function normPlate(value) {
+  return String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+// Valeurs « bidon » saisies faute de mieux (00, 06 06 06 06 06, AA, ZZ-ZZZ-ZZ…) :
+// pas de fiche pour elles, elles mélangeraient des clients différents.
+export function isRealPhone(value) {
+  const k = normPhone(value);
+  if (k.length !== 10) return false;
+  const singleDigit = new Set(k).size === 1; // 0000000000
+  const repeatedPair = k === k.slice(0, 2).repeat(5); // 0606060606
+  return !singleDigit && !repeatedPair;
+}
+
+export function isRealPlate(value) {
+  const k = normPlate(value);
+  return k.length >= 5 && new Set(k).size > 1; // refuse AA, ZZZ, ZZ-ZZZ-ZZ…
+}
+
 // 0625720444 -> « 06 25 72 04 44 » (laisse tel quel un numéro non standard)
 export function formatPhone(value) {
   const digits = String(value || "").replace(/\D/g, "");

@@ -354,3 +354,131 @@ body {
   border-radius: 12px;
   background: #fff;
 }
+
+/* Liens plaque / téléphone vers les fiches */
+.rdv-link {
+  cursor: pointer;
+  text-decoration: none;
+}
+a.rdv-plate.rdv-link:hover {
+  border-color: #2563eb;
+  border-left-color: #1d4ed8;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+a.rdv-phone.rdv-link:hover {
+  text-decoration: underline;
+}
+.rdv-phone-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.rdv-call {
+  color: #16a34a;
+  font-size: 0.8rem;
+}
+
+/* =========================================================
+   Fiche client / véhicule
+   ========================================================= */
+.fiche-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.fiche-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #eef2ff;
+  color: #1d4ed8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  flex-shrink: 0;
+}
+.fiche-kind {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748b;
+}
+.fiche-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin: 0.1rem 0;
+  color: #0f172a;
+}
+.fiche-plate {
+  font-size: 1.2rem;
+  padding: 0.15rem 0.6rem;
+}
+.fiche-subtitle {
+  color: #475569;
+  font-weight: 500;
+}
+.fiche-links {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.9rem 0;
+  border-top: 1px solid #f1f5f9;
+  border-bottom: 1px solid #f1f5f9;
+  margin-bottom: 1rem;
+}
+.fiche-links > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.fiche-links-label {
+  min-width: 110px;
+  font-size: 0.8rem;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.fiche-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  padding: 0.2rem 0.7rem 0.2rem 0.3rem;
+  color: #0f172a;
+  text-decoration: none;
+  font-size: 0.88rem;
+  background: #fff;
+}
+.fiche-chip:hover {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+.fiche-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+.fiche-fact {
+  display: flex;
+  flex-direction: column;
+}
+.fiche-fact-label {
+  font-size: 0.75rem;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.fiche-fact-value {
+  font-weight: 600;
+  color: #0f172a;
+}
+@media (max-width: 768px) {
+  .fiche-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

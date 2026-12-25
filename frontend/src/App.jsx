@@ -18,6 +18,7 @@ import { api, REFRESH_EVENT } from "./api";
 import { todayLocal } from "./dates";
 import { PAIEMENT_LABEL, formatDayLong, formatEuro } from "./format";
 import { useSingleFlight } from "./useSingleFlight";
+import { useSessionState } from "./useSessionState";
 
 // Nombre de lignes affichées à la fois (bouton « Afficher plus » pour la suite)
 const PAGE_SIZE = 100;
@@ -25,15 +26,16 @@ const PAGE_SIZE = 100;
 const App = () => {
   const [rdvs, setRdvs] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const [selectedDate, setSelectedDate] = useState(todayLocal);
-  const [selectedType, setSelectedType] = useState("tous");
-  const [sortConfig, setSortConfig] = useState({ key: null, direction: "asc" });
+  // Filtres mémorisés : en revenant d'une fiche, la liste est comme on l'a laissée
+  const [search, setSearch] = useSessionState("liste.search", "");
+  const [selectedDate, setSelectedDate] = useSessionState("liste.date", todayLocal);
+  const [selectedType, setSelectedType] = useSessionState("liste.type", "tous");
+  const [sortConfig, setSortConfig] = useSessionState("liste.tri", { key: null, direction: "asc" });
   const [editModalRdv, setEditModalRdv] = useState(null);
   const [confirmModal, setConfirmModal] = useState(false);
   const [selectedPaiement, setSelectedPaiement] = useState("");
   const [selectedRdv, setSelectedRdv] = useState(null);
-  const [filteredMode, setFilteredMode] = useState(null);
+  const [filteredMode, setFilteredMode] = useSessionState("liste.mode", null);
   const [deleteModal, setDeleteModal] = useState(false);
   const [isMobile, setIsMobile] = useState(window.innerWidth < 768);
   const [loading, setLoading] = useState(true);

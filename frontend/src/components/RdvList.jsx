@@ -1,5 +1,6 @@
 import React, { Fragment, useMemo, useState } from "react";
 import { Button, ButtonGroup, Card, Dropdown, Table } from "react-bootstrap";
+import { Link } from "react-router-dom";
 import {
   FaSortUp,
   FaSortDown,
@@ -13,7 +14,17 @@ import {
   FaPhoneAlt,
   FaUndo,
 } from "react-icons/fa";
-import { PAIEMENT_LABEL, formatDayLong, formatDayShort, formatEuro, formatPhone } from "../format";
+import {
+  PAIEMENT_LABEL,
+  formatDayLong,
+  formatDayShort,
+  formatEuro,
+  formatPhone,
+  isRealPhone,
+  isRealPlate,
+  normPhone,
+  normPlate,
+} from "../format";
 
 // helpers compat champs DB (Postgres renvoie les colonnes en minuscules)
 const typeOf = (rdv) => rdv.typeIntervention ?? rdv.typeintervention ?? "";
@@ -61,8 +72,41 @@ function StatusPill({ rdv }) {
   return <span className="rdv-status rdv-status-pending">En attente</span>;
 }
 
+// Plaque cliquable -> fiche véhicule
 function Plate({ value }) {
-  return value ? <span className="rdv-plate">{value}</span> : null;
+  if (!value) return null;
+  if (!isRealPlate(value)) return <span className="rdv-plate">{value}</span>;
+  return (
+    <Link
+      to={`/vehicule/${encodeURIComponent(normPlate(value))}`}
+      className="rdv-plate rdv-link"
+      title="Voir la fiche du véhicule"
+    >
+      {value}
+    </Link>
+  );
+}
+
+// Téléphone cliquable -> fiche client (+ icône pour appeler sur mobile)
+function Phone({ value, withCall }) {
+  if (!value) return null;
+  if (!isRealPhone(value)) return <span className="rdv-phone">{formatPhone(value)}</span>;
+  return (
+    <span className="rdv-phone-wrap">
+      <Link
+        to={`/client/${encodeURIComponent(normPhone(value))}`}
+        className="rdv-phone rdv-link"
+        title="Voir la fiche du client"
+      >
+        {formatPhone(value)}
+      </Link>
+      {withCall && (
+        <a className="rdv-call" href={`tel:${value}`} title="Appeler">
+          <FaPhoneAlt />
+        </a>
+      )}
+    </span>
+  );
 }
 
 function Actions({ rdv, onPay, onEdit, onDelete, onRestore, block }) {
@@ -212,6 +256,7 @@ export default function RdvList({
   };
 
   const actionProps = { onPay, onEdit, onDelete, onRestore };
+  const hasActions = Boolean(onPay || onEdit || onDelete || onRestore);
   const isEmpty = rdvs.length === 0;
 
   /* ============= Mobile : cartes ============= */
@@ -244,15 +289,14 @@ export default function RdvList({
                 <div className="rdv-client mb-2">
                   {rdv.client}
                   {rdv.telephone && (
-                    <a className="rdv-phone ms-2" href={`tel:${rdv.telephone}`}>
-                      <FaPhoneAlt className="me-1" />
-                      {formatPhone(rdv.telephone)}
-                    </a>
+                    <span className="ms-2">
+                      <Phone value={rdv.telephone} withCall />
+                    </span>
                   )}
                   {!grouped && <div className="text-muted small">{formatDayShort(rdv.date)}</div>}
                 </div>
                 <Intervention rdv={rdv} expanded={expanded.has(rdv.id)} onToggle={() => toggle(rdv.id)} />
-                <Actions rdv={rdv} {...actionProps} block />
+                {hasActions && <Actions rdv={rdv} {...actionProps} block />}
               </Card.Body>
             </Card>
           </Fragment>
@@ -275,7 +319,7 @@ export default function RdvList({
       )}
     </th>
   );
-  const colCount = grouped ? 6 : 7;
+  const colCount = (grouped ? 5 : 6) + (hasActions ? 1 : 0);
 
   return (
     <div className="rdv-table-wrap">
@@ -288,7 +332,7 @@ export default function RdvList({
             <th>Intervention</th>
             {sortHeader("tarif", "Montant", "text-end")}
             {sortHeader("etat", "Statut")}
-            <th className="text-end">Actions</th>
+            {hasActions && <th className="text-end">Actions</th>}
           </tr>
         </thead>
         <tbody>
@@ -323,11 +367,7 @@ export default function RdvList({
                 </td>
                 <td className="rdv-col-client">
                   <div className="rdv-client">{rdv.client}</div>
-                  {rdv.telephone && (
-                    <a className="rdv-phone" href={`tel:${rdv.telephone}`}>
-                      {formatPhone(rdv.telephone)}
-                    </a>
-                  )}
+                  <Phone value={rdv.telephone} />
                 </td>
                 <td className="rdv-col-intervention">
                   <Intervention rdv={rdv} expanded={expanded.has(rdv.id)} onToggle={() => toggle(rdv.id)} />
@@ -336,9 +376,11 @@ export default function RdvList({
                 <td>
                   <StatusPill rdv={rdv} />
                 </td>
-                <td className="text-end">
-                  <Actions rdv={rdv} {...actionProps} />
-                </td>
+                {hasActions && (
+                  <td className="text-end">
+                    <Actions rdv={rdv} {...actionProps} />
+                  </td>
+                )}
               </tr>
             </Fragment>
           ))}

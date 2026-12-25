@@ -8,6 +8,7 @@ import './styles.css';
 
 import App from './App.jsx';
 import Corbeille from './components/Corbeille.jsx';
+import FicheClient from './components/FicheClient.jsx';
 import { NotificationsProvider } from './components/Notifications.jsx';
 import { REFRESH_EVENT } from './api.js';
 
@@ -38,6 +39,8 @@ createRoot(document.getElementById('root')).render(
         <Routes>
           <Route path="/" element={<App />} />
           <Route path="/corbeille" element={<Corbeille />} />
+          <Route path="/client/:id" element={<FicheClient mode="client" />} />
+          <Route path="/vehicule/:id" element={<FicheClient mode="vehicule" />} />
         </Routes>
       </Router>
     </NotificationsProvider>
